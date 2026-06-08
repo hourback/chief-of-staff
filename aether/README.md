@@ -1,17 +1,69 @@
-# aether
+# Aether
 
-A new Flutter project.
+Aether is a modern Flutter app for building a personal long-term memory layer
+for deep Human-AI relationships.
 
-## Getting Started
+The starter app stores and presents conversations, durable memories, goals, and
+emotional context, then prepares a concise context packet that can be sent to an
+AI companion.
 
-This project is a starting point for a Flutter application.
+## Tech stack
 
-A few resources to get you started if this is your first Flutter project:
+- Flutter
+- Riverpod 2.x for state management
+- Supabase for backend and database integration
+- Clean Architecture by feature
+- Material 3 dark theme with a calm, minimalist visual system
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Project structure
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```text
+lib/
+  main.dart
+  src/
+    app/
+      aether_app.dart
+      theme/
+        aether_theme.dart
+    core/
+      bootstrap/
+        app_bootstrapper.dart
+      config/
+        supabase_config.dart
+      providers/
+        supabase_providers.dart
+    features/
+      memory/
+        data/
+          datasources/
+          repositories/
+        domain/
+          entities/
+          repositories/
+        presentation/
+          providers/
+          screens/
+          widgets/
+```
+
+## Supabase setup
+
+Pass Supabase credentials at runtime with Dart defines:
+
+```sh
+flutter run \
+  --dart-define=SUPABASE_URL=https://your-project.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-anon-key
+```
+
+The app currently uses a seeded local repository so it can run without backend
+credentials. The Supabase client provider and bootstrap are ready for a remote
+repository implementation.
+
+## Development
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+```
