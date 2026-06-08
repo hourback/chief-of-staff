@@ -53,12 +53,13 @@ Pass Supabase credentials at runtime with Dart defines:
 ```sh
 flutter run \
   --dart-define=SUPABASE_URL=https://your-project.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=your-anon-key
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
 The app currently uses a seeded local repository so it can run without backend
 credentials. The Supabase client provider and bootstrap are ready for a remote
-repository implementation.
+repository implementation. `SUPABASE_ANON_KEY` is also accepted as a legacy
+fallback for older Supabase projects.
 
 ## Development
 

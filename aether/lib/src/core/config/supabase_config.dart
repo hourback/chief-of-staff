@@ -1,13 +1,22 @@
 class SupabaseConfig {
-  const SupabaseConfig({required this.url, required this.anonKey});
+  const SupabaseConfig({
+    required this.url,
+    required this.publishableKey,
+    required this.legacyAnonKey,
+  });
 
   static const fromEnvironment = SupabaseConfig(
     url: String.fromEnvironment('SUPABASE_URL'),
-    anonKey: String.fromEnvironment('SUPABASE_ANON_KEY'),
+    publishableKey: String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
+    legacyAnonKey: String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
 
   final String url;
-  final String anonKey;
+  final String publishableKey;
+  final String legacyAnonKey;
 
-  bool get isConfigured => url.isNotEmpty && anonKey.isNotEmpty;
+  String get apiKey =>
+      publishableKey.isNotEmpty ? publishableKey : legacyAnonKey;
+
+  bool get isConfigured => url.isNotEmpty && apiKey.isNotEmpty;
 }

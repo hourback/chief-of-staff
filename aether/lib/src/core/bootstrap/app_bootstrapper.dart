@@ -12,6 +12,6 @@ class AppBootstrapper {
       return;
     }
 
-    await Supabase.initialize(url: config.url, anonKey: config.anonKey);
+    await Supabase.initialize(url: config.url, publishableKey: config.apiKey);
   }
 }
