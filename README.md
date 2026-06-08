@@ -1,5 +1,8 @@
-# Eve - Personal Chief of Staff
+# Aether
 
-An Android app designed to help overwhelmed, procrastinating, and traumatized individuals rebuild their lives through daily structure and accountability.
+Aether is a Flutter app for a personal long-term memory layer that supports deep
+Human-AI relationships.
 
-Built with love.
+The Flutter project lives in [`aether/`](aether/). See
+[`aether/README.md`](aether/README.md) for setup, architecture, and Supabase
+configuration details.
