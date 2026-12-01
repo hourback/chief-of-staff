@@ -72,6 +72,13 @@ section.view{display:flex;flex-direction:column;gap:22px;padding-top:18px}
 .tog.p.on{background:var(--pos);border-color:var(--pos);color:var(--surface)}
 .tog.n.on{background:var(--neg);border-color:var(--neg);color:var(--surface)}
 .tog.p:not(.on){color:var(--pos)} .tog.n:not(.on){color:var(--neg)}
+.cnt{display:flex;align-items:center;gap:6px}
+.cnt button{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:transparent;font-size:1.25rem;font-weight:600;line-height:1}
+.cnt.p button{color:var(--pos)} .cnt.n button{color:var(--neg)}
+.cnt.p button.inc{background:var(--pos);border-color:var(--pos);color:var(--surface)}
+.cnt.n button.inc{background:var(--neg);border-color:var(--neg);color:var(--surface)}
+.cnt button:disabled{opacity:.35}
+.cnt output{min-width:2ch;text-align:center;font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
 .empty{padding:16px;color:var(--muted);font-size:.9rem}
 .daysum{display:flex;gap:10px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
@@ -178,11 +185,23 @@ const fmtDay = k => { const d = parseKey(k); return `${DOW[d.getDay()]} ${d.getD
 // ---------- storage ----------
 let state;
 let memoryOnly = false;
+// Data versions. v1: yes/no behaviors only. v2: behaviors may have kind "count", entries may carry n (count, default 1).
+// To change the stored shape: bump DATA_V, add a step to MIGRATE. Old data is copied aside before migrating.
+const DATA_V = 2;
+const MIGRATE = { 1: s => s /* v2 only adds optional fields */ };
+let tooNew = false; // data written by a newer app version: never overwrite it
+function migrate(s) {
+  if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
+  if ((s.v || 1) < DATA_V) try { localStorage.setItem(KEY + "-before-v" + DATA_V, JSON.stringify(s)); } catch (e) {}
+  for (let v = s.v || 1; v < DATA_V; v++) { s = MIGRATE[v](s); s.v = v + 1; }
+  return s;
+}
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) { memoryOnly = true; }
+  try { const raw = localStorage.getItem(KEY); if (raw) return migrate(JSON.parse(raw)); } catch (e) { memoryOnly = true; }
   return null;
 }
 function save() {
+  if (tooNew) { $("#storeState").textContent = "not saving: data is from a newer app version, reload to update"; return; }
   try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; }
   catch (e) { memoryOnly = true; }
   $("#storeState").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device";
@@ -205,7 +224,7 @@ function exampleState() {
     }
   }
   behaviors.forEach(b => delete b.p);
-  return { v: 1, example: true, behaviors, entries };
+  return { v: DATA_V, example: true, behaviors, entries };
 }
 state = load() || exampleState();
 
@@ -214,6 +233,8 @@ let index; // "behaviorId|date" -> entry
 function reindex() { index = new Map(); for (const e of state.entries) index.set(e.b + "|" + e.d, e); }
 reindex();
 const has = (b, d) => index.has(b + "|" + d);
+const countOf = (b, d) => { const e = index.get(b + "|" + d); return e ? (e.n || 1) : 0; };
+const isCount = b => b.kind === "count";
 const active = () => state.behaviors.filter(b => !b.archived);
 const byId = id => state.behaviors.find(b => b.id === id);
 
@@ -221,6 +242,13 @@ function toggle(bId, d) {
   const k = bId + "|" + d;
   if (index.has(k)) { const e = index.get(k); state.entries = state.entries.filter(x => x !== e); }
   else state.entries.push({ id: uid(), b: bId, d, t: new Date().toISOString() });
+  reindex(); save();
+}
+function bump(bId, d, delta) { // count behaviors: one entry per day holding n
+  const e = index.get(bId + "|" + d), n = (e ? (e.n || 1) : 0) + delta;
+  if (n <= 0) { if (e) state.entries = state.entries.filter(x => x !== e); }
+  else if (e) { e.n = n; e.t = new Date().toISOString(); }
+  else state.entries.push({ id: uid(), b: bId, d, t: new Date().toISOString(), n });
   reindex(); save();
 }
 
@@ -243,6 +271,7 @@ function streaks(b, upto) {
 let day = todayKey();
 let tab = "today";
 let newPol = "pos";
+let newKind = "check";
 let range = 30;
 let focusB = null;
 let pendingConfirm = null;
@@ -266,7 +295,8 @@ function renderToday() {
     const meta = b.polarity === "pos" ? (st.cur ? `${st.cur}-day streak` : "") : `${st.cur} clean day${st.cur === 1 ? "" : "s"}`;
     return `<div class="row"><div style="min-width:0"><div class="name">${esc(b.name)}</div>
       <div class="strip" aria-hidden="true">${strip(b)}</div>${meta ? `<div class="muted" style="font-size:.78rem;margin-top:4px">${meta}</div>` : ""}</div>
-      <button class="tog ${b.polarity[0]}${on ? " on" : ""}" data-toggle="${b.id}" aria-pressed="${on}">${on ? "✓ " + onTxt : offTxt}</button></div>`;
+      ${isCount(b) ? `<div class="cnt ${b.polarity[0]}" role="group" aria-label="${esc(b.name)} count"><button data-dec="${b.id}" aria-label="One less"${on ? "" : " disabled"}>−</button><output aria-live="polite">${countOf(b.id, day)}</output><button class="inc" data-inc="${b.id}" aria-label="One more">+</button></div>`
+        : `<button class="tog ${b.polarity[0]}${on ? " on" : ""}" data-toggle="${b.id}" aria-pressed="${on}">${on ? "✓ " + onTxt : offTxt}</button>`}</div>`;
   }).join("") : `<div class="empty">Nothing here yet. Add one below.</div>`;
   $("#v-today").innerHTML = `
     <div class="daysum"><span class="chip p">+${posDone} of ${pos.length} done</span><span class="chip ${negDone ? "n" : "x"}">${negDone ? "−" + negDone + " slipped" : "no slips"}</span></div>
@@ -275,6 +305,7 @@ function renderToday() {
     <div class="group"><h3>Add a behavior</h3>
       <form class="add" id="addForm"><input type="text" id="newName" placeholder="e.g. Meditate 10 min" maxlength="60" required>
         <div class="seg" role="group" aria-label="Type"><button type="button" class="p" data-pol="pos" aria-pressed="${newPol === "pos"}">Positive</button><button type="button" class="n" data-pol="neg" aria-pressed="${newPol === "neg"}">Negative</button></div>
+        <div class="seg" role="group" aria-label="Kind"><button type="button" class="a" data-kind="check" aria-pressed="${newKind === "check"}">Yes/No</button><button type="button" class="a" data-kind="count" aria-pressed="${newKind === "count"}">Count</button></div>
         <button class="btn primary" type="submit">Add</button></form></div>`;
 }
 
@@ -313,7 +344,7 @@ function calendar(b, weeks) {
     if (r === 0 && dt.getMonth() !== lastM && dt.getDate() <= 7) { lastM = dt.getMonth(); g += `<text x="${L + w * (cs + gap)}" y="10" font-size="9" fill="var(--muted)" font-family="var(--mono)">${MON[lastM]}</text>`; }
     const on = has(b.id, d), before = d < b.created;
     const fill = on ? (b.polarity === "pos" ? "var(--pos)" : "var(--neg)") : before ? "transparent" : "var(--empty)";
-    g += `<rect x="${L + w * (cs + gap)}" y="${T + r * (cs + gap)}" width="${cs}" height="${cs}" rx="2.5" fill="${fill}"${before && !on ? ` stroke="var(--line)"` : ""}><title>${fmtDay(d)}${on ? (b.polarity === "pos" ? ": done" : ": slipped") : ""}</title></rect>`;
+    g += `<rect x="${L + w * (cs + gap)}" y="${T + r * (cs + gap)}" width="${cs}" height="${cs}" rx="2.5" fill="${fill}"${before && !on ? ` stroke="var(--line)"` : ""}><title>${fmtDay(d)}${on ? (isCount(b) ? ": " + countOf(b.id, d) : b.polarity === "pos" ? ": done" : ": slipped") : ""}</title></rect>`;
   }
   ["M", "W", "F"].forEach((t, i) => g += `<text x="0" y="${T + (1 + i * 2) * (cs + gap) + 10}" font-size="9" fill="var(--muted)" font-family="var(--mono)">${t}</text>`);
   return `<svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W, 560)}px" role="img" aria-label="Calendar of ${esc(b.name)}">${g}</svg>`;
@@ -384,11 +415,11 @@ const CSV_HEAD = ["date", "behavior", "polarity", "value", "logged_at", "behavio
 const csvCell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
 function toCSV() {
   const rows = [...state.entries].sort((a, b) => a.d.localeCompare(b.d) || a.b.localeCompare(b.b)).map(e => {
-    const b = byId(e.b) || { name: "?", polarity: "" }; return [e.d, b.name, b.polarity === "pos" ? "positive" : "negative", 1, e.t, e.b].map(csvCell).join(",");
+    const b = byId(e.b) || { name: "?", polarity: "" }; return [e.d, b.name, b.polarity === "pos" ? "positive" : "negative", e.n || 1, e.t, e.b].map(csvCell).join(",");
   });
   return [CSV_HEAD.join(","), ...rows].join("\n");
 }
-function toJSON() { return JSON.stringify({ app: "tally-ledger", version: 1, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries }, null, 2); }
+function toJSON() { return JSON.stringify({ app: "tally-ledger", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries }, null, 2); }
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -409,20 +440,20 @@ function importText(text) {
     if (!b) { b = { id: id && !byId(id) ? id : uid(), name, polarity: pol, created: todayKey(), archived: false }; state.behaviors.push(b); newB++; }
     return b;
   };
-  const add = (b, d, t) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || has(b.id, d)) return; state.entries.push({ id: uid(), b: b.id, d, t: t || parseKey(d).toISOString() }); index.set(b.id + "|" + d, true); if (d < b.created) b.created = d; added++; };
+  const add = (b, d, t, n) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || has(b.id, d)) return; const e = { id: uid(), b: b.id, d, t: t || parseKey(d).toISOString() }; if (n > 1) e.n = Math.round(n); state.entries.push(e); index.set(b.id + "|" + d, true); if (d < b.created) b.created = d; added++; };
   if (text[0] === "{") {
-    const j = JSON.parse(text); if (!Array.isArray(j.behaviors) || !Array.isArray(j.entries)) throw new Error("This JSON isn't a Tally Ledger backup: it needs behaviors and entries lists.");
+    const j = JSON.parse(text); if ((j.version || 1) > DATA_V) throw new Error("This backup is from a newer version of the app. Reload the app to update, then try again."); if (!Array.isArray(j.behaviors) || !Array.isArray(j.entries)) throw new Error("This JSON isn't a Tally Ledger backup: it needs behaviors and entries lists.");
     const map = {};
-    for (const b of j.behaviors) map[b.id] = Object.assign(findOrMake(String(b.name), b.polarity === "neg" ? "neg" : "pos", b.id), b.archived ? { archived: true } : {});
-    for (const e of j.entries) if (map[e.b]) add(map[e.b], e.d, e.t);
+    for (const b of j.behaviors) { const m = findOrMake(String(b.name), b.polarity === "neg" ? "neg" : "pos", b.id); if (b.archived) m.archived = true; if (b.kind === "count") m.kind = "count"; map[b.id] = m; }
+    for (const e of j.entries) if (map[e.b]) add(map[e.b], e.d, e.t, Number(e.n) || 1);
   } else {
     const rows = parseCSV(text), head = rows.shift().map(h => h.trim().toLowerCase());
     const col = n => head.indexOf(n);
     if (col("date") < 0 || col("behavior") < 0) throw new Error("The CSV needs at least a date and a behavior column. The first row must be the header.");
     for (const r of rows) {
-      const val = col("value") >= 0 ? Number(r[col("value")]) : 1; if (!val) continue;
+      const val = col("value") >= 0 ? Number(r[col("value")]) : 1; if (!(val > 0)) continue;
       const pol = col("polarity") >= 0 && /^n/i.test(r[col("polarity")] || "") ? "neg" : "pos";
-      add(findOrMake(r[col("behavior")].trim(), pol, col("behavior_id") >= 0 ? r[col("behavior_id")] : null), (r[col("date")] || "").trim(), col("logged_at") >= 0 ? r[col("logged_at")] : null);
+      add(findOrMake(r[col("behavior")].trim(), pol, col("behavior_id") >= 0 ? r[col("behavior_id")] : null), (r[col("date")] || "").trim(), col("logged_at") >= 0 ? r[col("logged_at")] : null, val);
     }
   }
   state.example = false; reindex(); save();
@@ -470,7 +501,7 @@ async function signIn(email, password, create) {
 async function backupNow() {
   const t = await token();
   await api("/rest/v1/backups", { method: "POST", headers: { Authorization: "Bearer " + t, Prefer: "return=minimal" },
-    body: JSON.stringify({ device: navigator.userAgent.slice(0, 120), app_version: 1, behavior_count: state.behaviors.length, entry_count: state.entries.length, payload: JSON.parse(toJSON()) }) });
+    body: JSON.stringify({ device: navigator.userAgent.slice(0, 120), app_version: DATA_V, behavior_count: state.behaviors.length, entry_count: state.entries.length, payload: JSON.parse(toJSON()) }) });
   cloud.last = new Date().toISOString(); cloud.lastSig = dataSig(); saveCloud();
 }
 async function restoreLatest() {
@@ -478,7 +509,7 @@ async function restoreLatest() {
   const rows = await api("/rest/v1/backups?select=payload,created_at&order=created_at.desc&limit=1", { headers: { Authorization: "Bearer " + t } });
   if (!rows || !rows.length) throw new Error("There's no cloud backup yet.");
   // on a new device the sample data is showing: replace it rather than mixing it in
-  if (state.example) { state = { v: 1, example: false, behaviors: [], entries: [] }; reindex(); }
+  if (state.example) { state = { v: DATA_V, example: false, behaviors: [], entries: [] }; reindex(); }
   return importText(JSON.stringify(rows[0].payload));
 }
 async function cloudRun(job) {
@@ -533,10 +564,10 @@ function renderData() {
     <div class="card manage"><h2>Behaviors</h2>
       <div class="rows">${all.map(b => `<div class="row"><div style="min-width:0">
           <input value="${esc(b.name)}" data-rename="${b.id}" aria-label="Name">
-          <div class="muted" style="font-size:.78rem;margin-top:4px">${b.polarity === "pos" ? "Positive" : "Negative"} · ${state.entries.filter(e => e.b === b.id).length} entries${b.archived ? " · archived" : ""}</div></div>
+          <div class="muted" style="font-size:.78rem;margin-top:4px">${b.polarity === "pos" ? "Positive" : "Negative"} · ${isCount(b) ? "Count" : "Yes/No"} · ${state.entries.filter(e => e.b === b.id).length} entries${b.archived ? " · archived" : ""}</div></div>
           <div class="btns">${pendingConfirm === "del:" + b.id
             ? `<button class="btn sm danger" data-del-yes="${b.id}">Delete with entries</button><button class="btn sm" data-cancel>Keep</button>`
-            : `<button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
+            : `<button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-kindflip="${b.id}" title="Switch Yes/No or Count">${isCount(b) ? "#" : "✓"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
       <p class="note">Archiving hides a behavior from the Log and charts but keeps its history.</p></div>
     <div class="card"><h2>Erase everything</h2>
       ${pendingConfirm === "wipe" ? `<div class="confirm">Delete all ${state.entries.length} entries and ${all.length} behaviors from this device? <button class="btn sm danger" id="wipeYes">Erase</button><button class="btn sm" data-cancel>Cancel</button></div>`
@@ -561,6 +592,10 @@ document.addEventListener("click", async ev => {
   const ds = el.dataset;
   if (ds.tab) { tab = ds.tab; pendingConfirm = null; saveUi(); render(); scrollTo(0, 0); return; }
   if (ds.toggle) { toggle(ds.toggle, day); render(); return; }
+  if (ds.inc) { bump(ds.inc, day, 1); render(); return; }
+  if (ds.dec) { bump(ds.dec, day, -1); render(); return; }
+  if (ds.kind) { newKind = ds.kind; document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === newKind)); return; }
+  if (ds.kindflip) { const b = byId(ds.kindflip); if (isCount(b)) delete b.kind; else b.kind = "count"; save(); render(); toast(isCount(b) ? "Now a Count behavior" : "Now a Yes/No behavior (counts are kept)"); return; }
   if (ds.pol) { newPol = ds.pol; document.querySelectorAll("[data-pol]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pol === newPol)); return; }
   if (ds.range) { range = +ds.range; saveUi(); render(); return; }
   if (ds.export) { exportKind = exportKind === ds.export ? null : ds.export; render(); return; }
@@ -572,7 +607,7 @@ document.addEventListener("click", async ev => {
   switch (el.id) {
     case "prevDay": day = addDays(day, -1); render(); break;
     case "nextDay": if (day < todayKey()) { day = addDays(day, 1); render(); } break;
-    case "clearExample": state = { v: 1, example: false, behaviors: [], entries: [] }; reindex(); save(); render(); toast("Cleared. Add your first behavior below."); break;
+    case "clearExample": state = { v: DATA_V, example: false, behaviors: [], entries: [] }; reindex(); save(); render(); toast("Cleared. Add your first behavior below."); break;
     case "copyExport": { const box = $("#exportBox"); try { await navigator.clipboard.writeText(box.value); toast("Copied"); } catch (e) { box.focus(); box.select(); toast("Selected. Use your device's Copy."); } break; }
     case "dlExport": { const stamp = todayKey(); exportKind === "csv" ? download(`tally-${stamp}.csv`, toCSV(), "text/csv") : download(`tally-backup-${stamp}.json`, toJSON(), "application/json"); break; }
     case "importBtn": try { toast(importText($("#importBox").value)); render(); } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read. Check it's a complete export." : e.message); } break;
@@ -581,15 +616,16 @@ document.addEventListener("click", async ev => {
     case "cloudBackup": cloudRun(async () => { await backupNow(); return "Backed up. 🎉"; }); break;
     case "cloudRestore": cloudRun(restoreLatest); break;
     case "cloudOut": cloud = { session: null, last: null, lastSig: null }; saveCloud(); cloudMsg = "Signed out. Your data is still on this phone."; render(); break;
-    case "wipeYes": state = { v: 1, example: false, behaviors: [], entries: [] }; pendingConfirm = null; reindex(); save(); render(); toast("All data erased"); break;
+    case "wipeYes": state = { v: DATA_V, example: false, behaviors: [], entries: [] }; pendingConfirm = null; reindex(); save(); render(); toast("All data erased"); break;
   }
 });
 document.addEventListener("submit", ev => {
   if (ev.target.id === "authForm") { ev.preventDefault(); const email = $("#authEmail").value.trim(), pass = $("#authPass").value; cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); } return m; }); return; }
   if (ev.target.id !== "addForm") return; ev.preventDefault();
   const name = $("#newName").value.trim(); if (!name) return;
-  if (state.example) { state = { v: 1, example: false, behaviors: [], entries: [] }; reindex(); toast("Example data cleared"); }
-  state.behaviors.push({ id: uid(), name, polarity: newPol, created: todayKey(), archived: false }); save(); render();
+  if (state.example) { state = { v: DATA_V, example: false, behaviors: [], entries: [] }; reindex(); toast("Example data cleared"); }
+  const nb = { id: uid(), name, polarity: newPol, created: todayKey(), archived: false }; if (newKind === "count") nb.kind = "count";
+  state.behaviors.push(nb); save(); render();
 });
 document.addEventListener("change", ev => {
   const el = ev.target;

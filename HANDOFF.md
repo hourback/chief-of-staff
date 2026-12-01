@@ -25,24 +25,29 @@ it should stay easy to make multi-user/public later.
 - No CI. Test by hand or with Playwright (mock `**/*.supabase.co/**`).
 
 ## Data (handle with care: the owner's phone holds real data)
-- localStorage key `tally-ledger-v1`:
-  `{v:1, example, behaviors:[{id,name,polarity,created,archived}], entries:[{id,b,d,t}]}`
+- localStorage key `tally-ledger-v1` (key name stays; the version lives inside):
+  `{v:2, example, behaviors:[{id,name,polarity,created,archived,kind?}], entries:[{id,b,d,t,n?}]}`
   (`b` = behavior id, `d` = date, `t` = time). `example:true` marks sample data.
-- Any change to this shape: bump `v`, add a stepwise migration that runs on load and on
-  restored backups, save a safety copy first, and never overwrite data from a newer version.
+  `kind:"count"` = Count behavior (absent = Yes/No); a count entry holds the day total in `n`
+  (absent = 1). One entry per behavior per day.
+- Versioning lives in `DATA_V` + `MIGRATE` in `index.html`. Any change to this shape: bump
+  `DATA_V`, add a `MIGRATE` step. Old data is copied to `tally-ledger-v1-before-vN` first; data
+  from a newer version is never overwritten (app shows "not saving"); imports of newer backups are refused.
 - Cloud backups are append-only snapshots; restore merges (adds, never deletes).
 
-## Current state (2026-11-30)
+## Current state (2026-12-01)
 - Live and in daily use on one phone. Cloud backup working (manual + hourly auto).
 - Restore on a fresh device replaces sample data; empty devices never auto-back-up.
+- Count behaviors (− / + buttons, day totals) shipped with data v2. Behaviors can switch
+  Yes/No <-> Count in the Data tab without losing counts.
 
 ## Next 3 steps
 1. Data safety hardening: keep a rescue copy if stored JSON fails to parse; when signed in
    and storage is empty, offer Restore instead of loading sample data.
 2. About page showing app version and contact info.
-3. Count behaviors (tap many times a day) and a weighted daily success score for
-   "keystone" behaviors; weight changes affect future days only. Open question: how to score
-   a day that is not logged yet vs. a real "didn't do it".
+3. Weighted daily success score (raw points): per behavior "points if done" / "points if not
+   done", effective-dated weights (history never changes). Nothing is ever assumed: penalties
+   only from an explicit "didn't do"; averages count only days with at least one entry.
 
 ## Rules for whoever works here
 - Never commit secrets (Supabase `service_role` key, passwords). The repo is public:
