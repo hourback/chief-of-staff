@@ -1,0 +1,52 @@
+# HANDOFF: Chief of Staff
+
+Read this first if you are an AI assistant (or a person) picking up this repo cold.
+Keep it current: every PR that changes behavior, data shape, or plans updates this file.
+
+## What the app is
+A personal "chief of staff": an opinionated, offline-first app that guides an overwhelmed person
+through daily structure and shows progress, instead of being a database they have to feed.
+One user today; designed so it could go multi-user/public later. Future modules: behaviors and
+points (today a separate app, `hourback/tally-ledger`), event and life-context log, reminders,
+affirmations, Beck Diet Solution tools.
+
+## Stack
+- Static PWA: `index.html` (all HTML, CSS, JS inline), `sw.js` (cache-first), `manifest.webmanifest`,
+  icons. No build step, no framework, no npm. Same conventions as `hourback/tally-ledger`.
+- History: `main` began as a README for "Eve" (June 2026). The `cursor/*` branches hold early Flutter
+  scaffolds (Eve dashboard, "Aether" AI-memory app). History only; not the current stack. Don't delete.
+- Not published yet. The repo is private; free GitHub Pages needs a public repo (owner's decision).
+  When published it would live at https://www.alijnabavi.info/chief-of-staff/ (same origin as Tally Ledger).
+
+## Run and deploy
+- Local: `python3 -m http.server 8000`, open http://localhost:8000/
+- **Bump `CACHE` in `sw.js`** (currently `cos-v1`) whenever a cached file changes.
+- No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
+
+## Data (the owner's data is real once in use: preserve it)
+- localStorage key `chief-of-staff-v1`:
+  `{v:1, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?}], links:[{id,from,to,type}]}`
+  - `kind`: sphere | area | goal | project | task (ranked in that order).
+  - `parent` = the one "home" place in the tree; must be a node of a higher rank (spheres have none).
+  - `status`: open | done | archived. `today`: on today's list. `due`: YYYY-MM-DD or null.
+  - `links.type`: serves | part_of | blocked_by | waiting_on (extra many-to-many links).
+- Deleting a node moves its children up to its parent and removes its links; nothing is orphaned.
+- Versioning: `DATA_V` + `MIGRATE` in `index.html`. To change the shape, bump `DATA_V` and add a step.
+  Old data is copied to `chief-of-staff-v1-before-vN`; data from a newer version is never overwritten;
+  unreadable stored JSON is kept as `chief-of-staff-v1-unreadable-<time>`.
+
+## Current state (2026-12-08)
+- MVP life map: add spheres (with starter suggestions), add items inside, edit kind/home/due/today/
+  status/notes, typed links, breadcrumbs, Today view with "why" lines, JSON export/import, erase.
+
+## Next 3 steps
+1. Owner reviews the MVP and names their spheres of life; adjust from real use.
+2. Opinionated Today: follow the owner's Daily 3 rules (must-dos first, max 2 keystones, 1 my-must)
+   and suggest what to do next.
+3. Decide publishing (public repo + Pages) and cloud backup (reuse Tally Ledger's Supabase pattern).
+
+## Rules for whoever works here
+- Never commit secrets. No personal, health, legal or benefits info in the repo.
+- Preserve user data through every change. Small PRs. The owner merges, or asks for a merge.
+- Ask the owner before structural changes (repo layout, history merges, visibility).
+- Update this file in the same PR.
