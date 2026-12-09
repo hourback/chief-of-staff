@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2420">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chief of Staff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Chief of Staff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* One narrow column, a sticky header and a tab bar fixed at the bottom (same look as Tally Ledger). */
+:root{
+  --bg:#f3f5f2; --surface:#ffffff; --ink:#1b2420; --muted:#5f6b65; --line:#dde3de;
+  --pos:#1f7a5c; --pos-soft:#cfe9dd; --neg:#b8462f; --neg-soft:#f4d6cd; --accent:#2b4a8b; --accent-soft:#dfe7f6; --empty:#e7ebe8;
+  --k-sphere:#6b4fa0; --k-area:#2b4a8b; --k-goal:#a0621a; --k-project:#1f7a5c; --k-task:#5f6b65;
+  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", Roboto, system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121614; --surface:#1b201e; --ink:#e6ece8; --muted:#97a39d; --line:#2c3430;
+  --pos:#4cc497; --pos-soft:#1d3d31; --neg:#ec7a5e; --neg-soft:#45261e; --accent:#8fb0f0; --accent-soft:#1f2a40; --empty:#252c29;
+  --k-sphere:#b9a2ec; --k-area:#8fb0f0; --k-goal:#e6b06a; --k-project:#4cc497; --k-task:#97a39d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1b201e; --ink:#e6ece8; --muted:#97a39d; --line:#2c3430;
+  --pos:#4cc497; --pos-soft:#1d3d31; --neg:#ec7a5e; --neg-soft:#45261e; --accent:#8fb0f0; --accent-soft:#1f2a40; --empty:#252c29;
+  --k-sphere:#b9a2ec; --k-area:#8fb0f0; --k-goal:#e6b06a; --k-project:#4cc497; --k-task:#97a39d; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+[hidden]{display:none!important}
+body{font:15px/1.45 var(--body);-webkit-tap-highlight-color:transparent}
+.wrap{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(88px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+h2{font-size:1.25rem} h3{font-size:1rem}
+.muted{color:var(--muted)} .mono{font-family:var(--mono)}
+.label{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top,0px)) 0 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+header.top h1{font-size:1.5rem;letter-spacing:-.01em}
+#store{font-family:var(--mono);color:var(--muted);font-size:.75rem}
+section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.note{font-size:.86rem;color:var(--muted);margin:0}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;height:42px;padding:0 14px;font-weight:500}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{height:34px;padding:0 12px;font-size:.84rem}
+.btn.danger{color:var(--neg);border-color:var(--neg)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:600;background:var(--empty);color:var(--muted);white-space:nowrap}
+.kind{color:var(--kc);background:color-mix(in srgb,var(--kc) 14%,transparent)}
+.k-sphere{--kc:var(--k-sphere)} .k-area{--kc:var(--k-area)} .k-goal{--kc:var(--k-goal)} .k-project{--kc:var(--k-project)} .k-task{--kc:var(--k-task)}
+.empty{padding:16px;text-align:center;color:var(--muted);font-size:.9rem}
+/* tree */
+.tree{list-style:none;margin:0;padding:0}
+.tree .tree{padding-left:18px;border-left:1.5px solid var(--line);margin-left:11px}
+.node{display:flex;align-items:center;gap:6px;min-height:44px}
+.node .tw{width:24px;height:32px;border:0;background:transparent;color:var(--muted);flex:none;font-size:.8rem}
+.node .tw[disabled]{visibility:hidden}
+.node .t{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:6px 0;display:flex;align-items:center;gap:8px}
+.node .t span.n{overflow-wrap:anywhere}
+.node.done .n{text-decoration:line-through;color:var(--muted)}
+.node .add{width:34px;height:34px;border-radius:17px;border:1px solid var(--line);background:var(--surface);color:var(--muted);flex:none}
+.sphere-row > .node .n{font-family:var(--display);font-weight:700;font-size:1.05rem}
+/* today */
+.trow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
+.check{width:28px;height:28px;border-radius:8px;border:2px solid var(--pos);background:transparent;color:var(--surface);font-weight:700}
+.check.on{background:var(--pos)}
+.why{font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.trow .t{border:0;background:transparent;text-align:left;padding:0;min-width:0}
+.trow.done .tt{text-decoration:line-through;color:var(--muted)}
+.sun{border:0;background:transparent;font-size:1.1rem;opacity:.35;width:36px;height:36px}
+.sun.on{opacity:1}
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+.sheet .panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field input,.field select,.field textarea{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0;width:100%}
+.field textarea{height:96px;padding:10px 12px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:0 12px;height:40px;font-size:.86rem;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.links li{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 10px;font-size:.88rem}
+.links li .x{border:0;background:transparent;color:var(--neg);width:32px;height:32px}
+.crumbs{font-size:.84rem;color:var(--muted);overflow-wrap:anywhere}
+.starter{display:flex;flex-wrap:wrap;gap:8px}
+.starter button{border:1px dashed var(--k-sphere);color:var(--k-sphere);background:transparent;border-radius:999px;padding:6px 12px}
+/* tabs */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .in{display:flex;max-width:640px;width:100%}
+nav.tabs button{flex:1;border:0;background:transparent;height:60px;font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button .i{font-size:1.15rem}
+nav.tabs button[aria-selected=true]{color:var(--ink);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.88rem;z-index:30;max-width:90vw}
+textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px;font-family:var(--mono);font-size:.78rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1>Chief of Staff</h1><span id="store">saved on this device</span></header>
+  <section class="view" id="v-today"></section>
+  <section class="view" id="v-tree" hidden></section>
+  <section class="view" id="v-data" hidden></section>
+</div>
+<nav class="tabs" aria-label="Sections"><div class="in">
+  <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
+  <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
+  <button data-tab="data" aria-selected="false"><span class="i">{ }</span>Data</button>
+</div></nav>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const KEY = "chief-of-staff-v1";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, "0");
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+// ---------- model ----------
+// Five kinds of node, biggest to smallest. Each node has ONE home parent (where it shows in the
+// tree) and any number of extra typed links to other nodes (what Todoist can't do).
+const KINDS = ["sphere", "area", "goal", "project", "task"];
+const KIND_NAME = { sphere: "Sphere of life", area: "Area", goal: "Goal", project: "Project", task: "Task" };
+const KIND_HINT = {
+  sphere: "A big part of life that's always there (Health, Money, Home…).",
+  area: "An ongoing responsibility inside a sphere. Never \"done\".",
+  goal: "An outcome you want, maybe with a target date.",
+  project: "A finishable chunk of work that moves a goal or keeps an area running.",
+  task: "One doable step."
+};
+const LINK_TYPES = { serves: "serves", part_of: "is also part of", blocked_by: "is blocked by", waiting_on: "is waiting on" };
+const rank = k => KINDS.indexOf(k);
+
+// Data versions. v1: {v, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt}], links:[{id,from,to,type}]}
+// To change the shape: bump DATA_V and add a MIGRATE step; old data is copied aside first.
+const DATA_V = 1;
+const MIGRATE = {};
+let tooNew = false, memoryOnly = false;
+function migrate(s) {
+  if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
+  if ((s.v || 1) < DATA_V) try { localStorage.setItem(KEY + "-before-v" + DATA_V, JSON.stringify(s)); } catch (e) {}
+  for (let v = s.v || 1; v < DATA_V; v++) { s = MIGRATE[v](s); s.v = v + 1; }
+  return s;
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY); if (!raw) return null;
+    try { return migrate(JSON.parse(raw)); }
+    catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
+  } catch (e) { memoryOnly = true; return null; }
+}
+const empty = () => ({ v: DATA_V, nodes: [], links: [] });
+let state = load() || empty();
+function save() {
+  if (tooNew) { $("#store").textContent = "not saving: data is from a newer version, reload to update"; return; }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; } catch (e) { memoryOnly = true; }
+  $("#store").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device";
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+const byId = id => state.nodes.find(n => n.id === id);
+const kids = (id) => state.nodes.filter(n => n.parent === id && n.status !== "archived").sort(order);
+const order = (a, b) => (a.status === "done") - (b.status === "done") || rank(a.kind) - rank(b.kind) || a.created.localeCompare(b.created);
+const ancestors = n => { const out = []; const seen = new Set([n.id]); let p = byId(n.parent); while (p && !seen.has(p.id)) { out.unshift(p); seen.add(p.id); p = byId(p.parent); } return out; };
+const descendants = id => { const out = new Set(); const walk = x => state.nodes.forEach(n => { if (n.parent === x && !out.has(n.id)) { out.add(n.id); walk(n.id); } }); walk(id); return out; };
+const canParent = (child, parent) => parent && parent.id !== child.id && rank(parent.kind) < rank(child.kind) && !descendants(child.id).has(parent.id);
+const why = n => {
+  const chain = ancestors(n).map(a => a.title);
+  const serves = state.links.filter(l => l.from === n.id && l.type === "serves").map(l => byId(l.to)).filter(Boolean).map(g => g.title);
+  return [chain.join(" › "), serves.length ? "serves " + serves.join(", ") : ""].filter(Boolean).join(" · ");
+};
+
+function addNode(kind, title, parent) {
+  const n = { id: uid(), kind, title: title.trim(), notes: "", status: "open", parent: parent || null, due: null, today: false, created: new Date().toISOString() };
+  state.nodes.push(n); save(); return n;
+}
+function removeNode(id) {
+  const n = byId(id); if (!n) return;
+  state.nodes.forEach(c => { if (c.parent === id) c.parent = n.parent; }); // children move up, never lost
+  state.nodes = state.nodes.filter(x => x.id !== id);
+  state.links = state.links.filter(l => l.from !== id && l.to !== id);
+  save();
+}
+
+// ---------- UI ----------
+let tab = "today", open = new Set(), editing = null, confirmDel = false;
+try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
+const saveUi = () => { try { localStorage.setItem(KEY + "-ui", JSON.stringify({ tab, open: [...open] })); } catch (e) {} };
+function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
+const kindChip = k => `<span class="chip kind k-${k}">${KIND_NAME[k]}</span>`;
+
+function renderToday() {
+  const t = todayKey();
+  const live = state.nodes.filter(n => n.status !== "archived" && (n.kind === "task" || n.kind === "project"));
+  const isToday = n => n.today || (n.due && n.due <= t);
+  const list = live.filter(n => isToday(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
+    .sort((a, b) => (a.status === "done") - (b.status === "done") || (a.due || "9").localeCompare(b.due || "9"));
+  const left = list.filter(n => n.status === "open").length, done = list.length - left;
+  const row = n => `<div class="trow ${n.status === "done" ? "done" : ""}">
+      <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
+      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
+      <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
+  $("#v-today").innerHTML = `
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today</h2><span class="label">${done} done · ${left} to go</span></div>
+      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
+    <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
+}
+
+function renderTree() {
+  const spheres = state.nodes.filter(n => n.kind === "sphere" && n.status !== "archived").sort(order);
+  const loose = state.nodes.filter(n => n.kind !== "sphere" && !byId(n.parent) && n.status !== "archived").sort(order);
+  const item = n => {
+    const ch = kids(n.id), isOpen = open.has(n.id), nextKind = KINDS[Math.min(rank(n.kind) + 1, 4)];
+    return `<li class="${n.kind === "sphere" ? "sphere-row" : ""}"><div class="node ${n.status === "done" ? "done" : ""}">
+        <button class="tw" data-tw="${n.id}" ${ch.length ? "" : "disabled"} aria-label="${isOpen ? "Collapse" : "Expand"}" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"}</button>
+        <button class="t" data-edit="${n.id}">${n.kind === "sphere" ? "" : kindChip(n.kind)}<span class="n">${esc(n.title)}</span>${ch.length && !isOpen ? `<span class="chip">${ch.length}</span>` : ""}${n.today ? " ☀" : ""}</button>
+        ${n.kind !== "task" ? `<button class="add" data-addto="${n.id}" data-kind="${nextKind}" aria-label="Add inside ${esc(n.title)}">+</button>` : ""}</div>
+      ${isOpen && ch.length ? `<ul class="tree">${ch.map(item).join("")}</ul>` : ""}</li>`;
+  };
+  const starters = ["Health", "Recovery", "Money", "Home", "Work & purpose", "Relationships", "Growth & learning", "Fun & creativity"]
+    .filter(s => !spheres.some(x => x.title.toLowerCase() === s.toLowerCase()));
+  $("#v-tree").innerHTML = `
+    <div class="card"><h2>Life map</h2>
+      ${spheres.length ? `<ul class="tree">${spheres.map(item).join("")}</ul>` : `<p class="note">Start with your <b>spheres of life</b>: the big parts of life everything else hangs from. Tap a suggestion or add your own.</p>`}
+      ${spheres.length < 10 && starters.length ? `<div class="starter">${starters.map(s => `<button data-starter="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div>` : ""}
+      <div class="btns"><button class="btn sm" data-addto="" data-kind="sphere">+ New sphere</button></div></div>
+    ${loose.length ? `<div class="card"><h3>Not filed yet</h3><ul class="tree">${loose.map(item).join("")}</ul><p class="note">Open one and pick where it belongs.</p></div>` : ""}
+    <p class="note">Sphere › Area › Goal › Project › Task. Each item lives in one place in the map, and can also be linked to goals or projects anywhere else.</p>`;
+}
+
+function renderData() {
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ");
+  $("#v-data").innerHTML = `
+    <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links. Everything lives on this device.</p>
+      <div class="btns"><button class="btn" id="exportBtn">Export JSON backup</button></div></div>
+    <div class="card"><h2>Import</h2><p class="note">Paste a Chief of Staff JSON backup. Items are merged by id; nothing on this device is deleted.</p>
+      <textarea id="importBox" placeholder="Paste JSON here" aria-label="Paste backup"></textarea>
+      <div class="btns"><button class="btn primary" id="importBtn">Import</button></div></div>
+    <div class="card"><h2>Erase everything</h2><p class="note">Export a backup first. This can't be undone.</p>
+      <div class="btns">${confirmDel === "all" ? `<button class="btn danger" id="wipeYes">Erase all</button><button class="btn" data-cancel>Cancel</button>` : `<button class="btn danger" id="wipe">Erase…</button>`}</div></div>`;
+}
+
+function renderSheet() {
+  const n = editing && byId(editing); if (!n) { $("#sheet").hidden = true; return; }
+  const parents = state.nodes.filter(p => p.status !== "archived" && canParent(n, p)).sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
+  const others = state.nodes.filter(o => o.id !== n.id && o.status !== "archived").sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
+  const links = state.links.filter(l => l.from === n.id || l.to === n.id).map(l => {
+    const out = l.from === n.id, other = byId(out ? l.to : l.from); if (!other) return "";
+    return `<li><span>${out ? "" : `${esc(other.title)} `}<span class="muted">${out ? LINK_TYPES[l.type] : LINK_TYPES[l.type] + " this"}</span>${out ? ` ${esc(other.title)}` : ""} ${kindChip(other.kind)}</span><button class="x" data-unlink="${l.id}" aria-label="Remove link">✕</button></li>`;
+  }).join("");
+  const ch = kids(n.id), crumbs = ancestors(n);
+  $("#panel").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">${kindChip(n.kind)}<button class="btn sm" id="closeSheet">Done</button></div>
+    <div class="field"><label class="label" for="f-title">Title</label><input id="f-title" value="${esc(n.title)}" maxlength="120"></div>
+    ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
+    <div class="row2">
+      <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="f-parent">Lives in</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${KIND_NAME[p.kind]}: ${esc(p.title)}</option>`).join("")}</select></div>
+    </div>
+    <p class="note">${KIND_HINT[n.kind]}</p>
+    ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
+      <div class="field"><label class="label" for="f-due">${n.kind === "goal" ? "Target date" : "Due"}</label><input type="date" id="f-due" value="${n.due || ""}"></div>
+      ${n.kind !== "goal" ? `<div class="field"><span class="label">Today</span><button class="btn ${n.today ? "primary" : ""}" data-sun="${n.id}">☀ ${n.today ? "On today's list" : "Add to today"}</button></div>` : "<div></div>"}</div>` : ""}
+    <div class="field"><span class="label">Status</span><div class="seg" role="group">${["open", "done", "archived"].map(s => `<button data-status="${s}" aria-pressed="${n.status === s}">${s === "open" ? "Open" : s === "done" ? "Done" : "Archived"}</button>`).join("")}</div></div>
+    <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
+    <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
+      ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
+        <select id="l-to" aria-label="Link to"><option value="">Choose…</option>${others.map(o => `<option value="${o.id}">${KIND_NAME[o.kind]}: ${esc(o.title)}</option>`).join("")}</select></div>
+        <div class="btns"><button class="btn sm" id="addLink">Add link</button></div>` : ""}</div>
+    ${ch.length ? `<div class="field"><span class="label">Inside this (${ch.length})</span><ul class="links">${ch.map(c => `<li><a href="#" data-edit="${c.id}">${esc(c.title)}</a> ${kindChip(c.kind)}</li>`).join("")}</ul></div>` : ""}
+    <div class="btns">${n.kind !== "task" ? `<button class="btn sm" data-addto="${n.id}" data-kind="${KINDS[rank(n.kind) + 1]}">+ Add inside</button>` : ""}
+      ${confirmDel === n.id ? `<button class="btn sm danger" id="delYes">Delete (items inside move up)</button><button class="btn sm" data-cancel>Keep</button>` : `<button class="btn sm danger" id="del">Delete</button>`}</div>`;
+  $("#sheet").hidden = false;
+}
+
+function render() {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  ["today", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "tree") renderTree(); else renderData();
+  renderSheet();
+}
+
+function promptAdd(kind, parentId) {
+  const parent = byId(parentId);
+  const title = prompt(`New ${KIND_NAME[kind].toLowerCase()}${parent ? ` in "${parent.title}"` : ""}:`);
+  if (!title || !title.trim()) return;
+  const n = addNode(kind, title, parentId);
+  if (parent) open.add(parent.id); saveUi();
+  toast(`Added ${KIND_NAME[kind].toLowerCase()}`); render(); return n;
+}
+
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
+  const ds = el.dataset;
+  if (el.tagName === "A") ev.preventDefault();
+  if (ds.tab) { tab = ds.tab; confirmDel = false; saveUi(); render(); scrollTo(0, 0); return; }
+  if (ds.tw) { open.has(ds.tw) ? open.delete(ds.tw) : open.add(ds.tw); saveUi(); render(); return; }
+  if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
+  if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
+  if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
+  if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.sun) { const n = byId(ds.sun); n.today = !n.today; save(); render(); return; }
+  if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; save(); render(); return; }
+  if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
+  if ("cancel" in ds) { confirmDel = false; render(); return; }
+  switch (el.id) {
+    case "closeSheet": editing = null; confirmDel = false; render(); break;
+    case "addLink": { const to = $("#l-to").value, type = $("#l-type").value; if (!to) return toast("Pick what to link to");
+      if (state.links.some(l => l.from === editing && l.to === to && l.type === type)) return toast("That link already exists");
+      state.links.push({ id: uid(), from: editing, to, type }); save(); render(); break; }
+    case "del": confirmDel = editing; render(); break;
+    case "delYes": removeNode(editing); editing = null; confirmDel = false; toast("Deleted"); render(); break;
+    case "exportBtn": { const blob = new Blob([JSON.stringify({ app: "chief-of-staff", ...state, exported_at: new Date().toISOString() }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `chief-of-staff-${todayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
+    case "importBtn": try {
+        const j = JSON.parse($("#importBox").value.trim());
+        if (!Array.isArray(j.nodes) || !Array.isArray(j.links)) throw new Error("That isn't a Chief of Staff backup.");
+        if ((j.v || 1) > DATA_V) throw new Error("That backup is from a newer version. Reload the app first.");
+        let added = 0; for (const n of j.nodes) if (n && n.id && KINDS.includes(n.kind) && !byId(n.id)) { state.nodes.push(n); added++; }
+        for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
+        save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
+      } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
+    case "wipe": confirmDel = "all"; render(); break;
+    case "wipeYes": state = empty(); confirmDel = false; save(); toast("Erased"); render(); break;
+  }
+});
+document.addEventListener("change", ev => {
+  const el = ev.target, n = editing && byId(editing); if (!n) return;
+  if (el.id === "f-title") { const v = el.value.trim(); if (v) { n.title = v; save(); render(); } else el.value = n.title; }
+  else if (el.id === "f-notes") { n.notes = el.value; save(); }
+  else if (el.id === "f-due") { n.due = el.value || null; save(); render(); }
+  else if (el.id === "f-parent") { n.parent = el.value || null; save(); render(); }
+  else if (el.id === "f-kind") {
+    n.kind = el.value; if (n.kind === "sphere") n.parent = null;
+    else if (n.parent && !canParent(n, byId(n.parent))) { n.parent = null; toast("Moved to Not filed yet. Pick where it lives."); }
+    state.nodes.forEach(c => { if (c.parent === n.id && !canParent(c, n)) c.parent = n.parent; }); // keep the tree valid
+    save(); render();
+  }
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
+let lastDay = todayKey();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
+save(); render();
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>
