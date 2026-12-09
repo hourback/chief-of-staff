@@ -1,0 +1,102 @@
+# Chief of Staff: Glossary
+
+The one place that defines the words this app uses, on screen and in documentation.
+
+**Rules**
+- Every word on screen or in docs that names a concept uses exactly the meaning written here.
+- One concept, one word. No synonyms on screen.
+- New term, or a change to a meaning: update this file first, in the same pull request, with the owner's OK.
+- **Status** of each entry: **Agreed** (the owner approved it) or **Proposed** (waiting for the owner).
+
+Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews them.
+
+---
+
+## The whole
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Chief of Staff** | The name of the app. | |
+| **App** | The software itself: what you install and tap. Use "app" for anything the software does. | System |
+| **System** | The app plus the routines and habits of the person using it (daily review, weekly review, how capture works). The app supports the system; it is not the whole system. | App |
+| **Module** | One part of the app with its own purpose and screen, e.g. the life map, behaviors. | Tab (a module may use one or more tabs) |
+| **Tab** | A button in the bottom bar that opens a screen: Today, Life map, Data. | |
+| **Guide** | What the app does when it makes a suggestion or decision for you. The opinionated part. | |
+
+## Life map module
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Life map** | The tree of everything that matters to you, from spheres down to tasks. | |
+| **Item** | Any single thing in the life map, of any kind. (In code: *node*.) | Task |
+| **Kind** | What sort of item it is: sphere of life, area, goal, project or task. | |
+| **Sphere of life** | A big part of life that is always there and never finished. Examples: Health, Money, Home. The top of the map. | Area |
+| **Area** | An ongoing responsibility inside a sphere. It needs steady care and is never "done". Example: Benefits paperwork. | Project, Sphere |
+| **Goal** | An outcome you want to reach. It can be achieved, and may have a target date. | Project |
+| **Project** | A finishable piece of work with several steps. It moves a goal forward or keeps an area running. | Goal, Area |
+| **Task** | One doable step. You can finish it in one sitting. | Item, Project |
+| **Lives in** | The one place an item sits in the life map (its *home*). Each item has exactly one. | Link |
+| **Not filed yet** | An item that doesn't live anywhere yet. | Archived |
+| **Link** | An extra connection between two items, besides where an item lives. | Lives in |
+| **Serves** | Link: this item helps reach that goal (or project). | |
+| **Is also part of** | Link: this item also belongs to another project or area. | |
+| **Is blocked by** | Link: this can't move until that is done. | Is waiting on |
+| **Is waiting on** | Link: this is paused until someone or something else responds. | Is blocked by |
+| **Why line** | The small text under a task that shows where it lives and what it serves. | |
+
+## Today
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Today** | The list of what you chose (or must) do today. | |
+| **On today's list (☀)** | You picked this item for today. | Due |
+| **Due** | The date a task or project must be done by. On or after that date it shows in Today. | Target date |
+| **Target date** | The date you aim to reach a goal. A hope with a plan, not a hard deadline. | Due |
+
+## Status
+
+| Term | Meaning |
+|---|---|
+| **Open** | Not finished yet. |
+| **Done** | Finished. |
+| **Archived** | Put away: hidden from lists, kept for history. Not deleted. |
+| **Deleted** | Removed for good. Items inside it move up one level; nothing inside is lost. |
+
+## Behaviors module (from Tally Ledger)
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Behavior** | Something you do (or avoid) repeatedly that you want to track. | Habit, Task |
+| **Habit** | A behavior that has become automatic. A behavior becomes a habit; the app tracks behaviors. | Behavior |
+| **Build** | A behavior you want to do more of. Doing it earns points. (Older screens say *Positive*.) | |
+| **Avoid** | A behavior you want to do less of. Each slip costs points. (Older screens say *Negative*.) | |
+| **Slip** | One time an Avoid behavior happened. | |
+| **Yes/No** | A behavior you log once a day: did it or didn't. | Count |
+| **Count** | A behavior you log as a number per day (e.g. 3 coffees). | Yes/No |
+| **Log** | (verb) To record what happened. (noun) The screen where you do it. | |
+| **Entry** | One logged record: a behavior on a day (with its count, if a Count behavior). | |
+| **Weight** | How many points a behavior earns (or costs) per time. A new weight counts from the day you set it; past days keep their old points. | |
+| **Points** | The raw score. Points for a day = what you earned minus what slips cost. Raw points are the main score. | |
+| **Logged day** | A day with at least one entry. Only logged days count toward averages. | Blank day |
+| **Blank day** | A day with no entries. It means "unknown", never "failed". | |
+| **Keystone** | A Build behavior so basic that skipping it costs points on any logged day, e.g. brush + floss. (Planned, not built yet.) | |
+| **Didn't do** | An explicit tap saying a keystone was not done. Nothing is ever assumed or filled in for you. (Planned.) | Blank |
+| **Streak** | Days in a row you did a Build behavior. | Clean days |
+| **Clean days** | Days in a row with no slips of an Avoid behavior. | Streak |
+
+## Data
+
+| Term | Meaning |
+|---|---|
+| **On this device** | Your data is stored on your phone, not on a server. |
+| **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
+| **Export / Import** | Save your data to a file / bring a file's data in. Import adds; it never deletes. |
+
+---
+
+## Open questions for the owner
+1. **App or system?** Proposed above: *app* = the software; *system* = the app plus your routines. Agree?
+2. **Build / Avoid vs. Positive / Negative:** the Tally screens use both. Proposed: Build / Avoid everywhere.
+3. **Item vs. node:** proposed "item" on screen, "node" only inside the code.
+4. **Area:** does "area" match how you think, or is "responsibility" a better word?
+5. **Behavior vs. habit:** OK that the app tracks *behaviors*, and *habit* means one that has become automatic?
