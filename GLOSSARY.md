@@ -75,8 +75,11 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Count** | A behavior you log as a number per day (e.g. 3 coffees). | Yes/No |
 | **Log** | (verb) To record what happened. (noun) The screen where you do it. | |
 | **Entry** | One logged record: a behavior on a day (with its count, if a Count behavior). | |
-| **Weight** | How many points a behavior earns (or costs) per time. A new weight counts from the day you set it; past days keep their old points. | |
-| **Points** | The raw score. Points for a day = what you earned minus what slips cost. Raw points are the main score. | |
+| **Points** (per behavior) | How many points a behavior earns each time you do it (or costs per slip). Set in the Data tab. New points count from the day you set them; past days keep their old points. | Weight |
+| **Day points** (⭐) | The raw score for one day: points earned minus points lost to slips. Raw points are the main score. | XP, Balance |
+| **Weight** | Reserved for a future view: how much a behavior counts *relative to the others*, as a percentage of the whole. Not on any screen yet. | Points |
+| **XP** | A running total that only goes up (Build points only). Proposed, not built. | Balance |
+| **Balance** | A running total that goes up and down (Build points minus slips). Proposed, not built. | XP |
 | **Logged day** | A day with at least one entry. Only logged days count toward averages. | Blank day |
 | **Blank day** | A day with no entries. It means "unknown", never "failed". | |
 | **Keystone** | A Build behavior so basic that skipping it costs points on any logged day, e.g. brush + floss. (Planned, not built yet.) | |
@@ -100,3 +103,4 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 3. **Item vs. node:** proposed "item" on screen, "node" only inside the code.
 4. **Area:** does "area" match how you think, or is "responsibility" a better word?
 5. **Behavior vs. habit:** OK that the app tracks *behaviors*, and *habit* means one that has become automatic?
+6. **⭐ score: XP, balance, or both?** Should the daily ⭐ feed an *XP* total that only goes up, a *balance* that slips can lower, or show both side by side?
