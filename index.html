@@ -100,6 +100,21 @@ section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .resform textarea{width:100%;height:70px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px}
 .resform input[type=date]{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px}
 .res{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+/* reminders */
+.rrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.rrow:first-child{border-top:0}
+.rtext{white-space:pre-wrap;overflow-wrap:anywhere;border:0;background:transparent;text-align:left;padding:0;min-width:0;width:100%}
+.rrow .acts{display:flex;gap:4px}
+.rrow .acts button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0;font-size:.9rem}
+.rrow .acts button[disabled]{opacity:.3}
+.rrow textarea,.reader textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;resize:vertical}
+.on-star{background:color-mix(in srgb,#e3a008 22%,var(--surface))!important}
+.reader{min-height:calc(100vh - 220px);display:flex;flex-direction:column;gap:14px}
+.reader .big{font-family:var(--display);font-size:1.35rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.reader .tools{display:flex;flex-wrap:wrap;gap:6px}
+.reader .tools button{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:.86rem}
+.reader .next{height:56px;font-size:1.05rem}
+.rnote{font-size:.84rem;color:var(--muted);border-left:3px solid var(--line);padding-left:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
@@ -133,6 +148,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-today"></section>
   <section class="view" id="v-projects" hidden></section>
   <section class="view" id="v-people" hidden></section>
+  <section class="view" id="v-rem" hidden></section>
   <section class="view" id="v-tree" hidden></section>
   <section class="view" id="v-data" hidden></section>
 </div>
@@ -140,6 +156,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
   <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
   <button data-tab="people" aria-selected="false"><span class="i">👥</span>People</button>
+  <button data-tab="rem" aria-selected="false"><span class="i">💡</span>Reminders</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
   <button data-tab="data" aria-selected="false"><span class="i">{ }</span>Data</button>
 </div></nav>
@@ -175,8 +192,9 @@ const rank = k => KINDS.indexOf(k);
 // v2: open projects carry `pri` (0 = first in priority order; the Projects list order IS the priority).
 // To change the shape: bump DATA_V and add a MIGRATE step; old data is copied aside first.
 // v3: people:[{id,name,role,created}], agenda:[{id,person,text,kind:"next"|"standing",status:"open"|"resolved",created,resolvedOn?,resolution?}]
-const DATA_V = 3;
-const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }) };
+// v4: reminders:[{id,text,status:"active"|"archived",star,rank,created,lastSeen?,snoozeUntil?,archivedOn?,notes:[{at,text}]}]
+const DATA_V = 4;
+const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }) };
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -191,9 +209,37 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; }
+// Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
+const activeRem = () => state.reminders.filter(r => r.status === "active")
+  .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
+function normalizeRank() {
+  activeRem().forEach((r, i) => r.rank = i);
+  state.reminders.forEach(r => { if (r.status !== "active") delete r.rank; });
+}
+function moveRank(id, to) { // to: "top" or a number of places (negative = up)
+  const list = activeRem(), i = list.findIndex(r => r.id === id); if (i < 0) return;
+  const [r] = list.splice(i, 1);
+  list.splice(to === "top" ? 0 : Math.max(0, Math.min(list.length, i + to)), 0, r);
+  list.forEach((x, k) => x.rank = k);
+}
+const STALE_DAYS = 14, ROTATE_MAX = 3, STEP = 5;
+const daysAgo = d => Math.floor((Date.parse(todayKey()) - Date.parse(d)) / 864e5);
+// Reading order: ⭐ always-show (by rank), then up to 3 "forgotten" reminders (not seen for 14+ days,
+// oldest first) so low-ranked ones still come around, then everything else by rank. Snoozed ones wait.
+function readingQueue() {
+  const t = todayKey();
+  const live = activeRem().filter(r => !r.snoozeUntil || r.snoozeUntil <= t);
+  const star = live.filter(r => r.star);
+  const rest = live.filter(r => !r.star);
+  const stale = rest.filter(r => daysAgo((r.lastSeen || r.created).slice(0, 10)) >= STALE_DAYS)
+    .sort((a, b) => (a.lastSeen || a.created).localeCompare(b.lastSeen || b.created)).slice(0, ROTATE_MAX);
+  const ids = new Set(stale.map(r => r.id));
+  return [...star, ...stale, ...rest.filter(r => !ids.has(r.id))].map(r => r.id);
+}
+if (!tooNew) normalizeRank();
 // Priority order of open projects: pri 0, 1, 2… with no gaps. Projects without pri go last (oldest first).
 const openProjects = () => state.nodes.filter(n => n.kind === "project" && n.status === "open")
   .sort((a, b) => (a.pri ?? Infinity) - (b.pri ?? Infinity) || a.created.localeCompare(b.created));
@@ -241,6 +287,7 @@ function removeNode(id) {
 
 // ---------- UI ----------
 let tab = "today", open = new Set(), editing = null, confirmDel = false, person = null, addKind = "next", resolving = null;
+let reading = null, remEdit = null, remPanel = null; // reading = {q:[ids], i, until}; remPanel = "edit" | "note" | "snooze"
 try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
 const saveUi = () => { try { localStorage.setItem(KEY + "-ui", JSON.stringify({ tab, open: [...open] })); } catch (e) {} };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
@@ -342,8 +389,57 @@ function renderPeople() {
     <div class="btns">${confirmDel === "p:" + p.id ? `<button class="btn sm danger" id="delPersonYes">Delete ${esc(p.name)} and their agenda</button><button class="btn sm" data-cancel>Keep</button>` : `<button class="btn sm danger" id="delPerson">Delete person</button>`}</div>`;
 }
 
+// ---------- reminders ----------
+const rById = id => state.reminders.find(r => r.id === id);
+const fmtAt = iso => { const d = new Date(iso); return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
+const notesHtml = r => (r.notes || []).map(n => `<div class="rnote"><b>${esc(fmtAt(n.at))}</b> ${esc(n.text)}</div>`).join("");
+function renderRem() {
+  if (reading) return renderReader();
+  const list = activeRem(), t = todayKey();
+  const arch = state.reminders.filter(r => r.status === "archived").sort((a, b) => (b.archivedOn || "").localeCompare(a.archivedOn || ""));
+  const row = (r, i) => `<div class="rrow">
+      ${remEdit === r.id ? `<div class="field"><textarea id="remEditBox" aria-label="Edit reminder">${esc(r.text)}</textarea><div class="btns"><button class="btn sm primary" id="remEditSave">Save</button><button class="btn sm" data-cancel>Cancel</button></div></div>`
+        : `<button class="rtext" data-remedit="${r.id}" title="Tap to edit">${esc(r.text)}${r.snoozeUntil && r.snoozeUntil > t ? ` <span class="chip">💤 until ${r.snoozeUntil.slice(5)}</span>` : ""}${(r.notes || []).length ? ` <span class="chip">💬 ${r.notes.length}</span>` : ""}</button>`}
+      <div class="acts"><button data-remtop="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Move to top" title="Move to top">⤒</button><button class="${r.star ? "on-star" : ""}" data-remstar="${r.id}" aria-pressed="${!!r.star}" aria-label="Always show" title="Always show">⭐</button><button data-remarch="${r.id}" aria-label="Done with it (archive)" title="Done with it">📦</button></div></div>`;
+  $("#v-rem").innerHTML = `
+    <div class="card"><h2>Reading time</h2><p class="note">${readingQueue().length} to read. ⭐ ones first, then a few you haven't seen in a while, then the rest by rank.</p>
+      <div class="btns"><button class="btn primary" data-read="0">▶ Start reading</button><button class="btn" data-read="5">5 minutes</button><button class="btn" data-read="10">10 minutes</button></div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>All reminders</h2><span class="label">${list.length} active</span></div>
+      <form class="field" id="addRem" style="gap:8px"><textarea id="newRem" placeholder="New reminder" aria-label="New reminder" style="min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px"></textarea><div class="btns"><button class="btn" type="submit">Add</button></div></form>
+      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">No reminders yet. Add the ones you want to read often.</div>`}
+      ${arch.length ? `<details><summary>Archived (${arch.length})</summary><div>${arch.map(r => `<div class="rrow"><div class="rtext" style="color:var(--muted)">${esc(r.text)}</div><div class="acts"><button data-remrestore="${r.id}" aria-label="Restore" title="Restore">↺</button></div></div>`).join("")}</div></details>` : ""}</div>
+    <p class="note">Order = importance. Tap a reminder's text to edit it.</p>`;
+}
+function renderReader() {
+  const q = reading.q, timeUp = reading.until && Date.now() > reading.until;
+  while (reading.i < q.length && !(rById(q[reading.i]) && rById(q[reading.i]).status === "active")) reading.i++;
+  if (reading.i >= q.length || timeUp) {
+    $("#v-rem").innerHTML = `<div class="card reader" style="justify-content:center;text-align:center"><div class="big">${timeUp && reading.i < q.length ? "Time's up ⏰" : "All read for today 🎉"}</div>
+      <p class="note">${Math.min(reading.i, q.length)} reminder${reading.i === 1 ? "" : "s"} read.</p>
+      <div class="btns" style="justify-content:center">${timeUp && reading.i < q.length ? `<button class="btn" data-more>Keep going</button>` : ""}<button class="btn primary" data-stopread>Back to reminders</button></div></div>`;
+    return;
+  }
+  const r = rById(q[reading.i]);
+  if (r.lastSeen !== todayKey()) { r.lastSeen = todayKey(); save(); }
+  const left = reading.until ? Math.max(0, Math.ceil((reading.until - Date.now()) / 60000)) : null;
+  $("#v-rem").innerHTML = `<div class="card reader">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${reading.i + 1} of ${q.length}${r.star ? " · ⭐" : ""}${left !== null ? ` · ${left} min left` : ""}</span><button class="btn sm" data-stopread>Stop</button></div>
+      ${remPanel === "edit" ? `<textarea id="remEditBox" aria-label="Edit reminder" style="min-height:140px">${esc(r.text)}</textarea><div class="btns"><button class="btn sm primary" id="remEditSave">Save</button><button class="btn sm" data-cancel>Cancel</button></div>`
+        : `<div class="big">${esc(r.text)}</div>`}
+      ${notesHtml(r)}
+      ${remPanel === "note" ? `<textarea id="remNoteBox" placeholder="A thought about this reminder" aria-label="Add a note"></textarea><div class="btns"><button class="btn sm primary" id="remNoteSave">Add note</button><button class="btn sm" data-cancel>Cancel</button></div>` : ""}
+      ${remPanel === "snooze" ? `<div class="btns"><span class="label" style="align-self:center">Snooze for</span><button class="btn sm" data-snooze="1">1 day</button><button class="btn sm" data-snooze="7">1 week</button><button class="btn sm" data-snooze="30">1 month</button><button class="btn sm" data-cancel>Cancel</button></div>` : ""}
+      <div style="flex:1"></div>
+      <div class="tools">
+        <button class="${r.star ? "on-star" : ""}" data-remstar="${r.id}" aria-pressed="${!!r.star}">⭐ ${r.star ? "Always showing" : "Always show"}</button>
+        <button data-remup="${r.id}">↑ More important</button><button data-remdown="${r.id}">↓ Less important</button>
+        <button data-rempanel="snooze">💤 Snooze</button><button data-remarch="${r.id}">📦 Done with it</button>
+        <button data-rempanel="edit">✏️ Edit</button><button data-rempanel="note">💬 Note</button></div>
+      <button class="btn primary next" data-next>Next →</button></div>`;
+}
+
 function renderData() {
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items`;
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links. Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export JSON backup</button></div></div>
@@ -389,8 +485,8 @@ function renderSheet() {
 
 function render() {
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "projects", "people", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "tree") renderTree(); else renderData();
+  ["today", "projects", "people", "rem", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else renderData();
   renderSheet();
 }
 
@@ -407,12 +503,25 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
-  if (ds.tab) { tab = ds.tab; confirmDel = false; saveUi(); render(); scrollTo(0, 0); return; }
+  if (ds.tab) { tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
   if (ds.tw) { open.has(ds.tw) ? open.delete(ds.tw) : open.add(ds.tw); saveUi(); render(); return; }
   if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
   if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.read !== undefined) { reading = { q: readingQueue(), i: 0, until: +ds.read ? Date.now() + ds.read * 60000 : null }; remPanel = null; render(); scrollTo(0, 0); return; }
+  if ("next" in ds) { reading.i++; remPanel = null; render(); scrollTo(0, 0); return; }
+  if ("more" in ds) { reading.until = null; render(); return; }
+  if ("stopread" in ds) { reading = null; remPanel = null; render(); return; }
+  if (ds.rempanel) { remPanel = remPanel === ds.rempanel ? null : ds.rempanel; render(); const b = $("#remNoteBox") || $("#remEditBox"); if (b) b.focus(); return; }
+  if (ds.remedit) { remEdit = ds.remedit; render(); const b = $("#remEditBox"); if (b) b.focus(); return; }
+  if (ds.remtop) { moveRank(ds.remtop, "top"); save(); toast("Moved to the top"); render(); return; }
+  if (ds.remup || ds.remdown) { moveRank(ds.remup || ds.remdown, ds.remup ? -STEP : STEP); save(); toast(ds.remup ? "Moved up 5 places" : "Moved down 5 places"); render(); return; }
+  if (ds.remstar) { const r = rById(ds.remstar); r.star = !r.star; save(); toast(r.star ? "⭐ Always shown first" : "No longer always shown"); render(); return; }
+  if (ds.remarch) { const r = rById(ds.remarch); r.status = "archived"; r.archivedOn = todayKey(); normalizeRank(); save(); toast("Archived 📦"); if (reading) { reading.i++; remPanel = null; } render(); return; }
+  if (ds.remrestore) { const r = rById(ds.remrestore); r.status = "active"; delete r.archivedOn; delete r.rank; normalizeRank(); save(); toast("Restored (at the bottom)"); render(); return; }
+  if (ds.snooze) { const r = rById(reading.q[reading.i]); const d = new Date(); d.setDate(d.getDate() + +ds.snooze);
+    r.snoozeUntil = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; save(); toast(`💤 Back on ${r.snoozeUntil.slice(5)}`); reading.i++; remPanel = null; render(); return; }
   if (ds.person) { person = ds.person; resolving = null; confirmDel = false; render(); scrollTo(0, 0); return; }
   if ("back" in ds) { person = null; resolving = null; confirmDel = false; render(); return; }
   if (ds.akind) { addKind = ds.akind; render(); const b = $("#newItem"); if (b) b.focus(); return; }
@@ -423,8 +532,12 @@ document.addEventListener("click", ev => {
   if (ds.sun) { const n = byId(ds.sun); n.today = !n.today; save(); render(); return; }
   if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; if (ds.status === "open") delete n.pri; normalizePri(); save(); render(); return; }
   if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
-  if ("cancel" in ds) { confirmDel = false; resolving = null; render(); return; }
+  if ("cancel" in ds) { confirmDel = false; resolving = null; remEdit = null; remPanel = null; render(); return; }
   switch (el.id) {
+    case "remEditSave": { const r = rById(reading ? reading.q[reading.i] : remEdit); const v = $("#remEditBox").value.trim();
+      if (r && v) { r.text = v; save(); toast("Saved"); } remEdit = null; remPanel = null; render(); break; }
+    case "remNoteSave": { const r = rById(reading.q[reading.i]); const v = $("#remNoteBox").value.trim();
+      if (r && v) { (r.notes = r.notes || []).push({ at: new Date().toISOString(), text: v }); save(); toast("Note added"); } remPanel = null; render(); break; }
     case "resSave": { const a = state.agenda.find(x => x.id === resolving); if (!a) break;
       a.status = "resolved"; a.resolvedOn = $("#resDate").value || todayKey(); a.resolution = $("#resNote").value.trim();
       resolving = null; save(); toast("Resolved 🎉"); render(); break; }
@@ -447,6 +560,8 @@ document.addEventListener("click", ev => {
         for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
         for (const x of j.people || []) if (x && x.id && !pById(x.id)) { state.people.push(x); added++; }
         for (const a of j.agenda || []) if (a && a.id && !state.agenda.some(y => y.id === a.id)) { state.agenda.push(a); added++; }
+        for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { state.reminders.push(r); added++; }
+        normalizeRank();
         normalizePri(); save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
       } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
     case "wipe": confirmDel = "all"; render(); break;
@@ -470,6 +585,8 @@ document.addEventListener("change", ev => {
   }
 });
 document.addEventListener("submit", ev => {
+  if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
+    state.reminders.push({ id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
   if (ev.target.id === "addPerson") { ev.preventDefault(); const v = $("#newPerson").value.trim(); if (!v) return;
     const p = { id: uid(), name: v, role: "", created: new Date().toISOString() }; state.people.push(p); save(); person = p.id; render(); toast(`Added ${v}`); return; }
   if (ev.target.id === "addItem") { ev.preventDefault(); const v = $("#newItem").value.trim(); if (!v) return;
@@ -479,7 +596,8 @@ document.addEventListener("submit", ev => {
   addNode("project", v, null); toast("Added to the bottom. Tap ⤒ to make it #1."); render();
   const box = $("#newProject"); if (box) box.focus();
 });
-document.addEventListener("keydown", ev => { if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
+document.addEventListener("keydown", ev => {
+  if (reading && !remPanel && ev.key === "ArrowRight" && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { reading.i++; render(); return; } if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
 save(); render();
