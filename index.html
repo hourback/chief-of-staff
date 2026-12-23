@@ -78,6 +78,19 @@ section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .trow.done .tt{text-decoration:line-through;color:var(--muted)}
 .sun{border:0;background:transparent;font-size:1.1rem;opacity:.35;width:36px;height:36px}
 .sun.on{opacity:1}
+/* projects */
+.prow{display:grid;grid-template-columns:2ch 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.prow:first-child{border-top:0}
+.prow .num{font-family:var(--mono);color:var(--muted);font-size:.8rem;text-align:right}
+.prow .t{border:0;background:transparent;text-align:left;padding:0;min-width:0}
+.prow .tt{overflow-wrap:anywhere}
+.prow .acts{display:flex;gap:4px}
+.prow .acts button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:.95rem;padding:0}
+.prow .acts button[disabled]{opacity:.3}
+.prow.done .tt{text-decoration:line-through;color:var(--muted)}
+.addrow{display:flex;gap:8px}
+.addrow input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
 .sheet .panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left,0px)) calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
@@ -108,11 +121,13 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 <div class="wrap">
   <header class="top"><h1>Chief of Staff</h1><span id="store">saved on this device</span></header>
   <section class="view" id="v-today"></section>
+  <section class="view" id="v-projects" hidden></section>
   <section class="view" id="v-tree" hidden></section>
   <section class="view" id="v-data" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
+  <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
   <button data-tab="data" aria-selected="false"><span class="i">{ }</span>Data</button>
 </div></nav>
@@ -145,9 +160,10 @@ const LINK_TYPES = { serves: "serves", part_of: "is also part of", blocked_by: "
 const rank = k => KINDS.indexOf(k);
 
 // Data versions. v1: {v, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt}], links:[{id,from,to,type}]}
+// v2: open projects carry `pri` (0 = first in priority order; the Projects list order IS the priority).
 // To change the shape: bump DATA_V and add a MIGRATE step; old data is copied aside first.
-const DATA_V = 1;
-const MIGRATE = {};
+const DATA_V = 2;
+const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */ };
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -164,6 +180,20 @@ function load() {
 }
 const empty = () => ({ v: DATA_V, nodes: [], links: [] });
 let state = load() || empty();
+// Priority order of open projects: pri 0, 1, 2… with no gaps. Projects without pri go last (oldest first).
+const openProjects = () => state.nodes.filter(n => n.kind === "project" && n.status === "open")
+  .sort((a, b) => (a.pri ?? Infinity) - (b.pri ?? Infinity) || a.created.localeCompare(b.created));
+function normalizePri() {
+  openProjects().forEach((n, i) => n.pri = i);
+  state.nodes.forEach(n => { if (n.pri !== undefined && !(n.kind === "project" && n.status === "open")) delete n.pri; });
+}
+function movePri(id, to) { // to: "top" | -1 | +1
+  const list = openProjects(), i = list.findIndex(n => n.id === id); if (i < 0) return;
+  const [n] = list.splice(i, 1);
+  list.splice(to === "top" ? 0 : Math.max(0, Math.min(list.length, i + to)), 0, n);
+  list.forEach((x, k) => x.pri = k);
+}
+if (!tooNew) normalizePri();
 function save() {
   if (tooNew) { $("#store").textContent = "not saving: data is from a newer version, reload to update"; return; }
   try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; } catch (e) { memoryOnly = true; }
@@ -185,14 +215,14 @@ const why = n => {
 
 function addNode(kind, title, parent) {
   const n = { id: uid(), kind, title: title.trim(), notes: "", status: "open", parent: parent || null, due: null, today: false, created: new Date().toISOString() };
-  state.nodes.push(n); save(); return n;
+  state.nodes.push(n); normalizePri(); save(); return n;
 }
 function removeNode(id) {
   const n = byId(id); if (!n) return;
   state.nodes.forEach(c => { if (c.parent === id) c.parent = n.parent; }); // children move up, never lost
   state.nodes = state.nodes.filter(x => x.id !== id);
   state.links = state.links.filter(l => l.from !== id && l.to !== id);
-  save();
+  normalizePri(); save();
 }
 
 // ---------- UI ----------
@@ -217,6 +247,21 @@ function renderToday() {
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today</h2><span class="label">${done} done · ${left} to go</span></div>
       ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
     <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
+}
+
+function renderProjects() {
+  const list = openProjects(), t = todayKey();
+  const done = state.nodes.filter(n => n.kind === "project" && n.status === "done").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
+  const row = (n, i) => `<div class="prow">
+      <span class="num">${i + 1}</span>
+      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due ? `<span class="chip" ${n.due < t ? 'style="color:var(--neg)"' : ""}>due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
+      <div class="acts"><button data-top="${n.id}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(n.title)} to the top" title="Move to top">⤒</button><button data-up="${n.id}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(n.title)} up" title="Up">↑</button><button data-down="${n.id}" ${i === list.length - 1 ? "disabled" : ""} aria-label="Move ${esc(n.title)} down" title="Down">↓</button><button data-done="${n.id}" aria-label="Mark ${esc(n.title)} done" title="Done">✓</button></div></div>`;
+  $("#v-projects").innerHTML = `
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Projects</h2><span class="label">${list.length} open</span></div>
+      <form class="addrow" id="addProject"><input id="newProject" placeholder="New project" aria-label="New project name" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">No projects yet. Add one above.</div>`}
+      ${done.length ? `<details><summary>Done (${done.length})</summary><div>${done.map(n => `<div class="prow done"><span class="num">✓</span><button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)}</div></button><div class="acts"><button data-done="${n.id}" aria-label="Reopen ${esc(n.title)}" title="Reopen">↺</button></div></div>`).join("")}</div></details>` : ""}</div>
+    <p class="note">The order is the priority: the top project gets your attention first. Tap ⤒ to move a project to the top. Tap a name to file it in your Life map.</p>`;
 }
 
 function renderTree() {
@@ -288,8 +333,8 @@ function renderSheet() {
 
 function render() {
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "tree") renderTree(); else renderData();
+  ["today", "projects", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "tree") renderTree(); else renderData();
   renderSheet();
 }
 
@@ -311,9 +356,10 @@ document.addEventListener("click", ev => {
   if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
-  if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.top || ds.up || ds.down) { const id = ds.top || ds.up || ds.down; movePri(id, ds.top ? "top" : ds.up ? -1 : 1); save(); if (ds.top) toast(`${byId(id).title} is now #1`); render(); return; }
   if (ds.sun) { const n = byId(ds.sun); n.today = !n.today; save(); render(); return; }
-  if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; save(); render(); return; }
+  if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; if (ds.status === "open") delete n.pri; normalizePri(); save(); render(); return; }
   if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
   if ("cancel" in ds) { confirmDel = false; render(); return; }
   switch (el.id) {
@@ -331,7 +377,7 @@ document.addEventListener("click", ev => {
         if ((j.v || 1) > DATA_V) throw new Error("That backup is from a newer version. Reload the app first.");
         let added = 0; for (const n of j.nodes) if (n && n.id && KINDS.includes(n.kind) && !byId(n.id)) { state.nodes.push(n); added++; }
         for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
-        save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
+        normalizePri(); save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
       } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
     case "wipe": confirmDel = "all"; render(); break;
     case "wipeYes": state = empty(); confirmDel = false; save(); toast("Erased"); render(); break;
@@ -347,8 +393,14 @@ document.addEventListener("change", ev => {
     n.kind = el.value; if (n.kind === "sphere") n.parent = null;
     else if (n.parent && !canParent(n, byId(n.parent))) { n.parent = null; toast("Moved to Not filed yet. Pick where it lives."); }
     state.nodes.forEach(c => { if (c.parent === n.id && !canParent(c, n)) c.parent = n.parent; }); // keep the tree valid
-    save(); render();
+    normalizePri(); save(); render();
   }
+});
+document.addEventListener("submit", ev => {
+  if (ev.target.id !== "addProject") return; ev.preventDefault();
+  const v = $("#newProject").value.trim(); if (!v) return;
+  addNode("project", v, null); toast("Added to the bottom. Tap ⤒ to make it #1."); render();
+  const box = $("#newProject"); if (box) box.focus();
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();

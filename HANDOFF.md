@@ -15,29 +15,32 @@ affirmations, Beck Diet Solution tools.
   icons. No build step, no framework, no npm. Same conventions as `hourback/tally-ledger`.
 - History: `main` began as a README for "Eve" (June 2026). The `cursor/*` branches hold early Flutter
   scaffolds (Eve dashboard, "Aether" AI-memory app). History only; not the current stack. Don't delete.
-- Not published yet. The repo is private; free GitHub Pages needs a public repo (owner's decision).
-  When published it would live at https://www.alijnabavi.info/chief-of-staff/ (same origin as Tally Ledger).
+- Published with GitHub Pages at https://www.alijnabavi.info/chief-of-staff/ (same origin as Tally Ledger).
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v1`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v2`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
 - localStorage key `chief-of-staff-v1`:
-  `{v:1, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?}], links:[{id,from,to,type}]}`
+  `{v:2, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?,pri?}], links:[{id,from,to,type}]}`
   - `kind`: sphere | area | goal | project | task (ranked in that order).
   - `parent` = the one "home" place in the tree; must be a node of a higher rank (spheres have none).
   - `status`: open | done | archived. `today`: on today's list. `due`: YYYY-MM-DD or null.
   - `links.type`: serves | part_of | blocked_by | waiting_on (extra many-to-many links).
+  - `pri` (v2): priority order of OPEN projects only, 0 = first, no gaps. `normalizePri()` keeps it
+    valid after every change (done/archived projects lose `pri`; a reopened project goes last).
 - Deleting a node moves its children up to its parent and removes its links; nothing is orphaned.
 - Versioning: `DATA_V` + `MIGRATE` in `index.html`. To change the shape, bump `DATA_V` and add a step.
   Old data is copied to `chief-of-staff-v1-before-vN`; data from a newer version is never overwritten;
   unreadable stored JSON is kept as `chief-of-staff-v1-unreadable-<time>`.
 
-## Current state (2026-12-08)
+## Current state (2026-12-23)
 - MVP life map: add spheres (with starter suggestions), add items inside, edit kind/home/due/today/
   status/notes, typed links, breadcrumbs, Today view with "why" lines, JSON export/import, erase.
+- Projects tab: open projects in priority order (order = priority), add at the bottom,
+  one-tap ⤒ move to top, ↑/↓, ✓ done, Done list with reopen.
 
 ## Next 3 steps
 1. Owner reviews the MVP and names their spheres of life; adjust from real use.
