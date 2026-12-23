@@ -19,18 +19,21 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v2`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v3`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
 - localStorage key `chief-of-staff-v1`:
-  `{v:2, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?,pri?}], links:[{id,from,to,type}]}`
+  `{v:3, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?,pri?}], links:[{id,from,to,type}],
+   people:[{id,name,role,created}], agenda:[{id,person,text,kind,status,created,resolvedOn?,resolution?}]}`
   - `kind`: sphere | area | goal | project | task (ranked in that order).
   - `parent` = the one "home" place in the tree; must be a node of a higher rank (spheres have none).
   - `status`: open | done | archived. `today`: on today's list. `due`: YYYY-MM-DD or null.
   - `links.type`: serves | part_of | blocked_by | waiting_on (extra many-to-many links).
   - `pri` (v2): priority order of OPEN projects only, 0 = first, no gaps. `normalizePri()` keeps it
     valid after every change (done/archived projects lose `pri`; a reopened project goes last).
+  - `agenda.kind`: next (bring up once) | standing (every meeting). `status`: open | resolved;
+    resolving stores `resolvedOn` (YYYY-MM-DD) and optional `resolution` notes. Deleting a person deletes their items.
 - Deleting a node moves its children up to its parent and removes its links; nothing is orphaned.
 - Versioning: `DATA_V` + `MIGRATE` in `index.html`. To change the shape, bump `DATA_V` and add a step.
   Old data is copied to `chief-of-staff-v1-before-vN`; data from a newer version is never overwritten;
@@ -41,6 +44,8 @@ affirmations, Beck Diet Solution tools.
   status/notes, typed links, breadcrumbs, Today view with "why" lines, JSON export/import, erase.
 - Projects tab: open projects in priority order (order = priority), add at the bottom,
   one-tap ⤒ move to top, ↑/↓, ✓ done, Done list with reopen.
+- People tab: people you meet regularly, each with an agenda (Next meeting / Standing), resolve with
+  date + notes, Resolved list with reopen. Keep real names and health details out of this repo.
 
 ## Next 3 steps
 1. Owner reviews the MVP and names their spheres of life; adjust from real use.

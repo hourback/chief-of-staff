@@ -90,6 +90,16 @@ section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .prow.done .tt{text-decoration:line-through;color:var(--muted)}
 .addrow{display:flex;gap:8px}
 .addrow input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.person{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);border-left:0;border-right:0;border-bottom:0;background:transparent;width:100%;text-align:left}
+.person:first-of-type{border-top:0}
+.agi{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.agi:first-child{border-top:0}
+.agi .tx{overflow-wrap:anywhere;padding-top:3px}
+.agi .x{border:0;background:transparent;color:var(--muted);width:32px;height:32px}
+.resform{display:flex;flex-direction:column;gap:8px;padding:8px 0 4px;grid-column:1/-1}
+.resform textarea{width:100%;height:70px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px}
+.resform input[type=date]{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px}
+.res{font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
 details summary{cursor:pointer;color:var(--muted);font-size:.88rem}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
@@ -122,12 +132,14 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <header class="top"><h1>Chief of Staff</h1><span id="store">saved on this device</span></header>
   <section class="view" id="v-today"></section>
   <section class="view" id="v-projects" hidden></section>
+  <section class="view" id="v-people" hidden></section>
   <section class="view" id="v-tree" hidden></section>
   <section class="view" id="v-data" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
   <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
+  <button data-tab="people" aria-selected="false"><span class="i">👥</span>People</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
   <button data-tab="data" aria-selected="false"><span class="i">{ }</span>Data</button>
 </div></nav>
@@ -162,8 +174,9 @@ const rank = k => KINDS.indexOf(k);
 // Data versions. v1: {v, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt}], links:[{id,from,to,type}]}
 // v2: open projects carry `pri` (0 = first in priority order; the Projects list order IS the priority).
 // To change the shape: bump DATA_V and add a MIGRATE step; old data is copied aside first.
-const DATA_V = 2;
-const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */ };
+// v3: people:[{id,name,role,created}], agenda:[{id,person,text,kind:"next"|"standing",status:"open"|"resolved",created,resolvedOn?,resolution?}]
+const DATA_V = 3;
+const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }) };
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -178,8 +191,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [] });
 let state = load() || empty();
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; }
 // Priority order of open projects: pri 0, 1, 2… with no gaps. Projects without pri go last (oldest first).
 const openProjects = () => state.nodes.filter(n => n.kind === "project" && n.status === "open")
   .sort((a, b) => (a.pri ?? Infinity) - (b.pri ?? Infinity) || a.created.localeCompare(b.created));
@@ -226,7 +240,7 @@ function removeNode(id) {
 }
 
 // ---------- UI ----------
-let tab = "today", open = new Set(), editing = null, confirmDel = false;
+let tab = "today", open = new Set(), editing = null, confirmDel = false, person = null, addKind = "next", resolving = null;
 try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
 const saveUi = () => { try { localStorage.setItem(KEY + "-ui", JSON.stringify({ tab, open: [...open] })); } catch (e) {} };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
@@ -286,8 +300,50 @@ function renderTree() {
     <p class="note">Sphere › Area › Goal › Project › Task. Each item lives in one place in the map, and can also be linked to goals or projects anywhere else.</p>`;
 }
 
+// ---------- people + agendas ----------
+const pById = id => state.people.find(p => p.id === id);
+const itemsOf = (pid, st) => state.agenda.filter(a => a.person === pid && a.status === st);
+function renderPeople() {
+  const p = pById(person);
+  if (!p) {
+    person = null;
+    const ppl = [...state.people].sort((a, b) => a.name.localeCompare(b.name));
+    $("#v-people").innerHTML = `
+      <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>People</h2><span class="label">${ppl.length}</span></div>
+        <form class="addrow" id="addPerson"><input id="newPerson" placeholder="Name (e.g. my counselor)" aria-label="New person" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+        ${ppl.length ? `<div>${ppl.map(x => { const nx = itemsOf(x.id, "open").length;
+          return `<button class="person" data-person="${x.id}"><span><span class="tt">${esc(x.name)}</span><div class="why">${esc(x.role) || "&nbsp;"}</div></span><span class="chip">${nx} open</span></button>`; }).join("")}</div>`
+          : `<div class="empty">Add the people you meet regularly, then keep an agenda for each.</div>`}</div>
+      <p class="note">Each person has an agenda: <b>Next meeting</b> items come up once; <b>Standing</b> items come up every time. Resolve an item to record the date and how it was settled.</p>`;
+    return;
+  }
+  const t = todayKey();
+  const item = a => `<div class="agi">
+      <button class="check" data-resolve="${a.id}" aria-label="Resolve ${esc(a.text)}"></button>
+      <div class="tx">${esc(a.text)}</div>
+      <button class="x" data-delitem="${a.id}" aria-label="Delete item" title="Delete">✕</button>
+      ${resolving === a.id ? `<div class="resform"><label class="label" for="resNote">How was it resolved?</label><textarea id="resNote" placeholder="Notes (optional)"></textarea>
+        <div class="btns" style="align-items:center"><input type="date" id="resDate" value="${t}" aria-label="Resolved on"><button class="btn sm primary" id="resSave">Resolve</button><button class="btn sm" data-cancel>Cancel</button></div></div>` : ""}</div>`;
+  const sec = (title, list, empty) => `<div class="field"><span class="label">${title} (${list.length})</span>${list.length ? `<div>${list.map(item).join("")}</div>` : `<div class="note">${empty}</div>`}</div>`;
+  const open_ = itemsOf(p.id, "open").sort((a, b) => a.created.localeCompare(b.created));
+  const done = itemsOf(p.id, "resolved").sort((a, b) => (b.resolvedOn || "").localeCompare(a.resolvedOn || ""));
+  $("#v-people").innerHTML = `
+    <div><button class="btn sm" data-back>‹ People</button></div>
+    <div class="card">
+      <div class="field"><label class="label" for="p-name">Name</label><input id="p-name" value="${esc(p.name)}" style="height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></div>
+      <div class="field"><label class="label" for="p-role">Role</label><input id="p-role" value="${esc(p.role)}" placeholder="e.g. counselor, doctor" style="height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"></div></div>
+    <div class="card"><h2>Agenda</h2>
+      <form class="field" id="addItem" style="gap:8px">
+        <div class="seg" role="group" aria-label="Item kind" style="align-self:flex-start"><button type="button" data-akind="next" aria-pressed="${addKind === "next"}">Next meeting</button><button type="button" data-akind="standing" aria-pressed="${addKind === "standing"}">Standing</button></div>
+        <div class="addrow"><input id="newItem" placeholder="Something to bring up" aria-label="New agenda item" autocomplete="off"><button class="btn" type="submit">Add</button></div></form>
+      ${sec("Next meeting", open_.filter(a => a.kind === "next"), "Nothing for next time yet.")}
+      ${sec("Standing", open_.filter(a => a.kind === "standing"), "No standing items.")}
+      ${done.length ? `<details><summary>Resolved (${done.length})</summary><div>${done.map(a => `<div class="agi"><button class="check on" data-reopen="${a.id}" aria-label="Reopen ${esc(a.text)}">✓</button><div class="tx">${esc(a.text)}<div class="res">Resolved ${esc(a.resolvedOn || "")}${a.resolution ? ": " + esc(a.resolution) : ""}</div></div><span></span></div>`).join("")}</div></details>` : ""}</div>
+    <div class="btns">${confirmDel === "p:" + p.id ? `<button class="btn sm danger" id="delPersonYes">Delete ${esc(p.name)} and their agenda</button><button class="btn sm" data-cancel>Keep</button>` : `<button class="btn sm danger" id="delPerson">Delete person</button>`}</div>`;
+}
+
 function renderData() {
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ");
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links. Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export JSON backup</button></div></div>
@@ -333,8 +389,8 @@ function renderSheet() {
 
 function render() {
   document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "projects", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "tree") renderTree(); else renderData();
+  ["today", "projects", "people", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "tree") renderTree(); else renderData();
   renderSheet();
 }
 
@@ -357,12 +413,24 @@ document.addEventListener("click", ev => {
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
   if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.person) { person = ds.person; resolving = null; confirmDel = false; render(); scrollTo(0, 0); return; }
+  if ("back" in ds) { person = null; resolving = null; confirmDel = false; render(); return; }
+  if (ds.akind) { addKind = ds.akind; render(); const b = $("#newItem"); if (b) b.focus(); return; }
+  if (ds.resolve) { resolving = ds.resolve; render(); const b = $("#resNote"); if (b) b.focus(); return; }
+  if (ds.reopen) { const a = state.agenda.find(x => x.id === ds.reopen); a.status = "open"; delete a.resolvedOn; delete a.resolution; save(); render(); return; }
+  if (ds.delitem) { state.agenda = state.agenda.filter(x => x.id !== ds.delitem); save(); toast("Item deleted"); render(); return; }
   if (ds.top || ds.up || ds.down) { const id = ds.top || ds.up || ds.down; movePri(id, ds.top ? "top" : ds.up ? -1 : 1); save(); if (ds.top) toast(`${byId(id).title} is now #1`); render(); return; }
   if (ds.sun) { const n = byId(ds.sun); n.today = !n.today; save(); render(); return; }
   if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; if (ds.status === "open") delete n.pri; normalizePri(); save(); render(); return; }
   if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
-  if ("cancel" in ds) { confirmDel = false; render(); return; }
+  if ("cancel" in ds) { confirmDel = false; resolving = null; render(); return; }
   switch (el.id) {
+    case "resSave": { const a = state.agenda.find(x => x.id === resolving); if (!a) break;
+      a.status = "resolved"; a.resolvedOn = $("#resDate").value || todayKey(); a.resolution = $("#resNote").value.trim();
+      resolving = null; save(); toast("Resolved 🎉"); render(); break; }
+    case "delPerson": confirmDel = "p:" + person; render(); break;
+    case "delPersonYes": state.people = state.people.filter(x => x.id !== person); state.agenda = state.agenda.filter(a => a.person !== person);
+      person = null; confirmDel = false; save(); toast("Deleted"); render(); break;
     case "closeSheet": editing = null; confirmDel = false; render(); break;
     case "addLink": { const to = $("#l-to").value, type = $("#l-type").value; if (!to) return toast("Pick what to link to");
       if (state.links.some(l => l.from === editing && l.to === to && l.type === type)) return toast("That link already exists");
@@ -377,6 +445,8 @@ document.addEventListener("click", ev => {
         if ((j.v || 1) > DATA_V) throw new Error("That backup is from a newer version. Reload the app first.");
         let added = 0; for (const n of j.nodes) if (n && n.id && KINDS.includes(n.kind) && !byId(n.id)) { state.nodes.push(n); added++; }
         for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
+        for (const x of j.people || []) if (x && x.id && !pById(x.id)) { state.people.push(x); added++; }
+        for (const a of j.agenda || []) if (a && a.id && !state.agenda.some(y => y.id === a.id)) { state.agenda.push(a); added++; }
         normalizePri(); save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
       } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
     case "wipe": confirmDel = "all"; render(); break;
@@ -384,7 +454,10 @@ document.addEventListener("click", ev => {
   }
 });
 document.addEventListener("change", ev => {
-  const el = ev.target, n = editing && byId(editing); if (!n) return;
+  const el = ev.target;
+  if (el.id === "p-name" || el.id === "p-role") { const p = pById(person); if (!p) return;
+    const v = el.value.trim(); if (el.id === "p-name") { if (v) p.name = v; else el.value = p.name; } else p.role = v; save(); return; }
+  const n = editing && byId(editing); if (!n) return;
   if (el.id === "f-title") { const v = el.value.trim(); if (v) { n.title = v; save(); render(); } else el.value = n.title; }
   else if (el.id === "f-notes") { n.notes = el.value; save(); }
   else if (el.id === "f-due") { n.due = el.value || null; save(); render(); }
@@ -397,6 +470,10 @@ document.addEventListener("change", ev => {
   }
 });
 document.addEventListener("submit", ev => {
+  if (ev.target.id === "addPerson") { ev.preventDefault(); const v = $("#newPerson").value.trim(); if (!v) return;
+    const p = { id: uid(), name: v, role: "", created: new Date().toISOString() }; state.people.push(p); save(); person = p.id; render(); toast(`Added ${v}`); return; }
+  if (ev.target.id === "addItem") { ev.preventDefault(); const v = $("#newItem").value.trim(); if (!v) return;
+    state.agenda.push({ id: uid(), person, text: v, kind: addKind, status: "open", created: new Date().toISOString() }); save(); render(); const b = $("#newItem"); if (b) b.focus(); return; }
   if (ev.target.id !== "addProject") return; ev.preventDefault();
   const v = $("#newProject").value.trim(); if (!v) return;
   addNode("project", v, null); toast("Added to the bottom. Tap ⤒ to make it #1."); render();
