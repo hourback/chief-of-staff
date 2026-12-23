@@ -19,13 +19,14 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v3`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v4`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
 - localStorage key `chief-of-staff-v1`:
   `{v:3, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?,pri?}], links:[{id,from,to,type}],
-   people:[{id,name,role,created}], agenda:[{id,person,text,kind,status,created,resolvedOn?,resolution?}]}`
+   people:[{id,name,role,created}], agenda:[{id,person,text,kind,status,created,resolvedOn?,resolution?}],
+   reminders:[{id,text,status,star,rank?,created,lastSeen?,snoozeUntil?,archivedOn?,notes:[{at,text}]}]}`
   - `kind`: sphere | area | goal | project | task (ranked in that order).
   - `parent` = the one "home" place in the tree; must be a node of a higher rank (spheres have none).
   - `status`: open | done | archived. `today`: on today's list. `due`: YYYY-MM-DD or null.
@@ -34,6 +35,9 @@ affirmations, Beck Diet Solution tools.
     valid after every change (done/archived projects lose `pri`; a reopened project goes last).
   - `agenda.kind`: next (bring up once) | standing (every meeting). `status`: open | resolved;
     resolving stores `resolvedOn` (YYYY-MM-DD) and optional `resolution` notes. Deleting a person deletes their items.
+  - `reminders.rank` (v4): order of ACTIVE reminders, 0 = most important (`normalizeRank()`).
+    `readingQueue()`: ⭐ star first, then up to 3 not seen for 14+ days (rotation), then the rest by rank;
+    snoozed ones wait until `snoozeUntil`. Reading a card sets `lastSeen`.
 - Deleting a node moves its children up to its parent and removes its links; nothing is orphaned.
 - Versioning: `DATA_V` + `MIGRATE` in `index.html`. To change the shape, bump `DATA_V` and add a step.
   Old data is copied to `chief-of-staff-v1-before-vN`; data from a newer version is never overwritten;
@@ -46,6 +50,9 @@ affirmations, Beck Diet Solution tools.
   one-tap ⤒ move to top, ↑/↓, ✓ done, Done list with reopen.
 - People tab: people you meet regularly, each with an agenda (Next meeting / Standing), resolve with
   date + notes, Resolved list with reopen. Keep real names and health details out of this repo.
+- Reminders tab: list for managing (full text, ⤒ top, ⭐ always show, 📦 archive, tap to edit) and
+  reading mode (one card, Next, optional 5/10-minute limit; ⭐, ↑/↓ 5 places, 💤 snooze 1d/1w/1m,
+  📦 done with it, ✏️ edit, 💬 timestamped notes). Categories/contexts are a later feature.
 
 ## Next 3 steps
 1. Owner reviews the MVP and names their spheres of life; adjust from real use.
