@@ -53,7 +53,7 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Today** | The tab the app opens on (the start page): greeting, quote, Jump in, and Today's list. | |
 | **Today's list** *(Proposed)* | What you chose (or must) do today. | |
 | **Quote** *(Proposed)* | A short saying shown on the start page, one per day. Built-in ones, plus **My quotes** you add. | Reminder |
-| **Who I am** *(Proposed, working title)* | Your own description of the person you are becoming, written in the present tense. Built in; read first every morning. | Reminder |
+| **Who I am** *(Approved, Dec 26: present tense on purpose, who I am now, not a far-off future self)* | Your own description of the person you are becoming, written in the present tense. Built in; read first every morning. | Reminder |
 | **Morning readings** *(Proposed)* | What you read each morning: Who I am first, then any reminders you choose. | |
 | **Plan** *(Proposed)* | One short page for a hard situation: what you do, step by step. Reached quickly, not part of the morning. | Project |
 | **Jump in** *(Proposed)* | The start page's quick buttons to the things you most often begin with. | |
