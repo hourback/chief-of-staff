@@ -14,8 +14,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   *Another* shows the next one, *Hide this one* retires a built-in quote, *My quotes* lets you add your own
   (and show only yours). About 26 built-in quotes from historical figures, chosen for accurate wording.
 - 🧪 **Morning readings** (top of the start page): always start with **Who I am**, your own description of the
-  person you are becoming, in the present tense. First visit: a short guide and a blank page (the app never writes
-  it for you). Then "I've read it ✓" marks it read today and offers more readings (each reminder category, or all).
+  person you are, in the present tense, written as **blocks** (one thought each, like cards): add, tap to edit,
+  delete, drag ⠿ or ↑ ↓ to set the reading order. First visit: a short guide and no blocks (the app never writes
+  them for you). Then "I've read it ✓" marks it read today and offers more readings (each reminder category, or all).
   The card shows "done today" afterwards. Decision record #28.
 - 🧪 **Plans** (in Readings, plus 🧭 in Jump in): one short free-form page per hard situation, quick to open when you're in it or
   about to walk into it. Add, read, edit, delete; search appears once you have more than 5. Decision record #24.

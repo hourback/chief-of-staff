@@ -81,8 +81,9 @@ affirmations, Beck Diet Solution tools.
   `settings.myQuotesOnly`. Quote of the day = day number mod pool size, + "Another" offset (not saved).
   "Jump in" card = quick links. ⓘ About page reads the `ABOUT` object (version, maker, links, repo): a copy of the
   app run by someone else edits only that block. No owner-specific code elsewhere.
-- Morning readings + plans (data v8): `state.who` {text, updated?, readOn?} is the built-in "Who I am" reading
-  (name in `WHO_NAME`; never pre-filled: the words are always the user's). View `#v-read` is the Readings page (bottom bar, replaces the
+- Morning readings + plans (data v8): `state.who` {blocks:[{id,text}], updated?, readOn?} is the built-in "Who I am" reading
+  (name in `WHO_NAME`; never pre-filled: the words are always the user's). `whoNorm()` turns plain text into
+  blocks (one per paragraph). Blocks reorder by drag (pointer events on the ⠿ handle) or ↑ ↓. View `#v-read` is the Readings page (bottom bar, replaces the
   Reminders button): Who I am, reminder categories, plans; `readStep` 1 = reading Who I am. `#v-rem` and `#v-plans`
   open from there and keep Readings highlighted. `state.plans` [{id,title,text,created,updated?}] free-form.
   Import fills `who` only when this device's is empty; plans merge by id.

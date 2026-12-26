@@ -280,6 +280,17 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .prow2{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .prow2:first-child{border-top:0}
 .prow2 .t{flex:1;text-align:left;border:0;background:none;padding:0;font-weight:600;color:var(--ink)}
+.wblock{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-top:8px}
+.wblock.dragging{opacity:.6;border-color:var(--accent)}
+.whandle{cursor:grab;touch-action:none;user-select:none;color:var(--muted);font-size:1.2rem;padding:2px 4px;line-height:1}
+.wtext{flex:1;text-align:left;border:0;background:none;padding:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.wacts{display:flex;flex-direction:column;gap:4px}
+.wacts button{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:34px;height:30px;color:var(--ink)}
+.wacts button:disabled{opacity:.35}
+.wblock>.whoedit{flex:1}
+.wblock:has(#whoEditText){flex-direction:column;align-items:stretch}
+.wread p{font-family:var(--display);font-size:1.3rem;line-height:1.45;margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wread p:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -347,14 +358,21 @@ const rank = k => KINDS.indexOf(k);
 // v6: events:[{id, at:"YYYY-MM-DDTHH:MM" (local time), text, tags:[...], n? (count, when more than 1), note?, src? ("qel" = imported from Quick Event Logger), created? (not on imports)}]. No scores, ever.
 // v7: quotes:[{id, text, by?, created}] (your own quotes; the built-in ones live in the code).
 //     settings.hiddenQuotes: [built-in quote ids you hid], settings.myQuotesOnly: true|false.
-// v8: who:{text, updated?, readOn?: "YYYY-MM-DD"} (the built-in "Who I am" reading, always the user's own words),
+// v8: who:{blocks:[{id,text}], updated?, readOn?: "YYYY-MM-DD"} (the built-in "Who I am" reading: short blocks in
+//     reading order, always the user's own words),
 //     plans:[{id, title, text, created, updated?}] (free-form, one per situation).
 const DATA_V = 8;
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { text: "" }, plans: [] }) };
+  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }) };
+// "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
+function whoNorm(w) {
+  w = w || {}; if (Array.isArray(w.blocks)) return w;
+  const blocks = String(w.text || "").split(/\n\s*\n/).map(t => t.trim()).filter(Boolean).map(text => ({ id: uid(), text }));
+  const { text, ...rest } = w; return { ...rest, blocks };
+}
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -369,9 +387,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { text: "" }, plans: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = state.who || { text: "" }; state.plans = state.plans || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -535,24 +553,26 @@ function jumpCard() {
 // ---------- morning readings + plans ----------
 // Opinionated on purpose: "Who I am" is built in and always read first. The app never writes its words.
 const WHO_NAME = "Who I am";
-let whoEditing = false, readStep = 0 /* 0 = the Readings page, 1 = reading Who I am */, planOpen = null, planEditing = null, planQuery = "";
+let whoBlockEditing = null, whoEditing = false, readStep = 0 /* 0 = the Readings page, 1 = reading Who I am */, planOpen = null, planEditing = null, planQuery = "";
+const whoHas = () => state.who.blocks.length > 0;
 const readToday = () => state.who.readOn === todayKey();
 function morningCard() {
-  if (!state.who.text) return `<div class="card mr"><h2>Morning readings</h2><p class="note">Start with <b>${WHO_NAME}</b>: the person you are becoming, written as if it's already true. It's read first every morning.</p><button class="btn primary" data-tab="read" data-whonew="1">✍️ Write ${WHO_NAME}</button></div>`;
+  if (!whoHas()) return `<div class="card mr"><h2>Morning readings</h2><p class="note">Start with <b>${WHO_NAME}</b>: the person you are becoming, written as if it's already true. It's read first every morning.</p><button class="btn primary" data-tab="read" data-whonew="1">✍️ Write ${WHO_NAME}</button></div>`;
   if (!readToday()) return `<div class="card mr"><h2>Morning readings</h2><button class="btn primary" data-tab="read" data-readwho="1">☀ Start with ${WHO_NAME}</button><p class="note">A few minutes that set the tone for the day.</p></div>`;
   return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>✓ Morning readings done today</span><button class="btn sm" data-tab="read" data-readwho="1">Read again</button></div></div>`;
 }
 function renderRead() {
   if (whoEditing) {
-    $("#v-read").innerHTML = `<div class="card"><h2>${WHO_NAME}</h2>
-      <p class="note">Describe the person you are becoming <b>in the present tense</b>, as if it's already true: how you act, think, treat people and handle hard moments. For example: "I am steady. When someone asks me for something I'm not comfortable with, I say no calmly." Write it in your own words; nobody else writes this for you.</p>
-      <textarea class="whoedit" id="whoText" aria-label="${WHO_NAME}" placeholder="I am…">${esc(state.who.text)}</textarea>
-      <div class="btns"><button class="btn primary" id="whoSave">Save</button><button class="btn" id="whoCancel">${state.who.text ? "Cancel" : "Later"}</button></div></div>`;
+    const bl = state.who.blocks;
+    $("#v-read").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><button class="btn sm primary" id="whoDoneEdit">Done</button></div>
+      <p class="note">The person you are, <b>in the present tense</b>: how you act, think, treat people and handle hard moments. One thought per block, for example "I am steady. When someone asks me for something I'm not comfortable with, I say no calmly." Drag ⠿ (or use ↑ ↓) to set the reading order. Your own words; nobody else writes this for you.</p>
+      <div id="whoList">${bl.map((x, i) => whoBlockEdit(x, i, bl.length)).join("")}</div>
+      <form id="whoAdd" class="evform" style="margin-top:10px"><textarea id="whoNew" class="whoedit" style="min-height:80px" placeholder="I am…" aria-label="New block"></textarea><div class="btns"><button class="btn primary" type="submit">+ Add block</button></div></form></div>`;
     return;
   }
-  if (readStep === 1 && state.who.text) {
+  if (readStep === 1 && whoHas()) {
     $("#v-read").innerHTML = `<div class="card reader"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${WHO_NAME}</span><button class="btn sm" id="whoEdit">Edit</button></div>
-      <div class="big">${esc(state.who.text)}</div>
+      <div class="wread">${state.who.blocks.map(b => `<p>${esc(b.text)}</p>`).join("")}</div>
       <div class="btns"><button class="btn primary" id="whoDone">I've read it ✓</button></div></div>`;
     return;
   }
@@ -560,8 +580,8 @@ function renderRead() {
   const cats = state.categories.map(c => ({ c, n: readingQueue(c.id).length })).filter(x => x.n), all = readingQueue(null).length;
   const plans = state.plans.slice().sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || "")).slice(0, 5);
   $("#v-read").innerHTML = `
-    <div class="card mr"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><span class="label">${!state.who.text ? "not written yet" : readToday() ? "✓ read today" : "not read today"}</span></div>
-      ${state.who.text ? `<button class="btn primary" id="whoRead">${readToday() ? "Read again" : "☀ Read it now"}</button>` : `<p class="note">The person you are becoming, in your own words. Read first every morning.</p><button class="btn primary" id="whoEdit">✍️ Write it</button>`}</div>
+    <div class="card mr"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><span class="label">${!whoHas() ? "not written yet" : readToday() ? "✓ read today" : "not read today"}</span></div>
+      ${whoHas() ? `<button class="btn primary" id="whoRead">${readToday() ? "Read again" : "☀ Read it now"}</button>` : `<p class="note">The person you are becoming, in your own words. Read first every morning.</p><button class="btn primary" id="whoEdit">✍️ Write it</button>`}</div>
     <div class="card mr"><h2>Reminders</h2>
       ${cats.map(x => `<button class="btn" data-readcat="${x.c.id}">${esc(x.c.name)} (${x.n})</button>`).join("")}
       ${all ? `<button class="btn" data-readcat="all">All reminders (${all})</button>` : `<p class="note">No reminders to read yet.</p>`}
@@ -570,6 +590,32 @@ function renderRead() {
       ${plans.map(x => `<button class="btn" data-planopen="${x.id}" style="text-align:left">🧭 ${esc(x.title)}</button>`).join("")}
       <button class="btn sm" data-tab="plans">${state.plans.length ? `All plans (${state.plans.length})` : "+ Write your first plan"}</button></div>`;
 }
+function whoBlockEdit(x, i, n) {
+  if (whoBlockEditing === x.id) return `<div class="wblock"><textarea class="whoedit" id="whoEditText" style="min-height:90px" aria-label="Edit block">${esc(x.text)}</textarea>
+    <div class="btns"><button class="btn sm primary" data-whosave="${x.id}">Save</button><button class="btn sm" data-whocancel>Cancel</button>${confirmDel === "wb" + x.id ? `<button class="btn sm danger" data-whodelyes="${x.id}">Delete</button>` : `<button class="btn sm danger" data-whodel="${x.id}">Delete…</button>`}</div></div>`;
+  return `<div class="wblock" data-wid="${x.id}"><span class="whandle" aria-hidden="true" title="Drag to reorder">⠿</span><button class="wtext" data-whoedit="${x.id}" aria-label="Edit this block">${esc(x.text)}</button>
+    <div class="wacts"><button data-whoup="${x.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-whodown="${x.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Move down">↓</button></div></div>`;
+}
+// Drag a block by its ⠿ handle (mouse or finger). On drop the block takes the place it was dragged to.
+let whoDrag = null;
+document.addEventListener("pointerdown", ev => {
+  const h = ev.target.closest && ev.target.closest(".whandle"); if (!h) return;
+  const row = h.closest(".wblock"); whoDrag = { id: row.dataset.wid, row }; row.classList.add("dragging"); ev.preventDefault();
+});
+document.addEventListener("pointermove", ev => {
+  if (!whoDrag) return; ev.preventDefault();
+  const over = document.elementFromPoint(ev.clientX, ev.clientY), target = over && over.closest && over.closest("#whoList .wblock");
+  if (!target || target === whoDrag.row) return;
+  const r = target.getBoundingClientRect(), list = $("#whoList");
+  list.insertBefore(whoDrag.row, ev.clientY < r.top + r.height / 2 ? target : target.nextSibling);
+}, { passive: false });
+document.addEventListener("pointerup", () => {
+  if (!whoDrag) return; const order = [...document.querySelectorAll("#whoList .wblock")].map(r => r.dataset.wid);
+  const byIdW = Object.fromEntries(state.who.blocks.map(b => [b.id, b]));
+  const next = order.map(id => byIdW[id]).filter(Boolean); whoDrag = null;
+  if (next.length === state.who.blocks.length && next.some((b, i) => b !== state.who.blocks[i])) { state.who.blocks = next; state.who.updated = new Date().toISOString(); save(); }
+  render();
+});
 function renderPlans() {
   const p = planOpen && state.plans.find(x => x.id === planOpen);
   if (planEditing) {
@@ -950,7 +996,7 @@ function cosImport(j) {
   for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
   for (const e of j.events || []) if (e && e.id && e.text && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.at || "") && !state.events.some(x => x.id === e.id)) { state.events.push(e); added++; }
   for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
-  if (j.who && j.who.text && !state.who.text) { state.who = { ...j.who }; added++; }
+  if (j.who && !whoHas()) { const w = whoNorm({ ...j.who }); if (w.blocks.length) { state.who = w; added++; } }
   for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
   for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
   normalizeRank(); normalizePri(); save();
@@ -1019,8 +1065,14 @@ document.addEventListener("click", ev => {
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
   if (ds.tab) { if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
-  if (el.id === "whoSave") { const v = $("#whoText").value.trim(); if (!v) { toast("Write at least one line first"); return; } state.who = { ...state.who, text: v, updated: new Date().toISOString() }; whoEditing = false; readStep = 1; save(); toast("Saved"); render(); return; }
-  if (el.id === "whoCancel") { whoEditing = false; render(); return; }
+  if (el.id === "whoDoneEdit") { whoEditing = false; whoBlockEditing = null; confirmDel = false; readStep = whoHas() ? 1 : 0; render(); scrollTo(0, 0); return; }
+  if (ds.whoedit) { whoBlockEditing = ds.whoedit; confirmDel = false; render(); const t = $("#whoEditText"); if (t) t.focus(); return; }
+  if (ds.whocancel !== undefined) { whoBlockEditing = null; confirmDel = false; render(); return; }
+  if (ds.whosave) { const v = $("#whoEditText").value.trim(); const x = state.who.blocks.find(b => b.id === ds.whosave); if (x && v) { x.text = v; state.who.updated = new Date().toISOString(); save(); } whoBlockEditing = null; render(); return; }
+  if (ds.whodel) { confirmDel = "wb" + ds.whodel; render(); return; }
+  if (ds.whodelyes) { state.who.blocks = state.who.blocks.filter(b => b.id !== ds.whodelyes); whoBlockEditing = null; confirmDel = false; state.who.updated = new Date().toISOString(); save(); toast("Block deleted"); render(); return; }
+  if (ds.whoup || ds.whodown) { const bl = state.who.blocks, i = bl.findIndex(b => b.id === (ds.whoup || ds.whodown)), j = ds.whoup ? i - 1 : i + 1;
+    if (i >= 0 && j >= 0 && j < bl.length) { [bl[i], bl[j]] = [bl[j], bl[i]]; state.who.updated = new Date().toISOString(); save(); } render(); return; }
   if (el.id === "whoRead") { readStep = 1; render(); scrollTo(0, 0); return; }
   if (el.id === "whoEdit") { whoEditing = true; render(); return; }
   if (el.id === "whoDone") { state.who.readOn = todayKey(); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
@@ -1159,6 +1211,7 @@ document.addEventListener("change", ev => {
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
+  if (ev.target.id === "whoAdd") { ev.preventDefault(); const v = $("#whoNew").value.trim(); if (!v) return; state.who.blocks.push({ id: uid(), text: v }); state.who.updated = new Date().toISOString(); save(); render(); const n = $("#whoNew"); if (n) n.focus(); return; }
   if (ev.target.id === "addQuote") { ev.preventDefault(); const text = $("#qText").value.trim(); if (!text) return; const by = $("#qBy").value.trim();
     const q = { id: uid(), text, created: new Date().toISOString() }; if (by) q.by = by; state.quotes.push(q); save(); toast("Quote added"); render(); return; }
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
