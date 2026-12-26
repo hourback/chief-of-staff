@@ -8,7 +8,7 @@
 window.Behaviors = (() => {
 "use strict";
 const KEY = "tally-ledger-v1";
-let root = null, hooks = { toast: () => {} };
+let root = null, hooks = { toast: () => {}, appData: () => ({}), appImport: () => "", appSig: () => "", onCloud: () => {} };
 const $ = s => root.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -352,7 +352,10 @@ let cloud = { session: null, last: null, lastSig: null };
 try { Object.assign(cloud, JSON.parse(localStorage.getItem(CLOUD_STORE) || "{}")); } catch (e) {}
 let cloudBusy = false, cloudMsg = "", authMode = "in";
 const saveCloud = () => { try { localStorage.setItem(CLOUD_STORE, JSON.stringify(cloud)); } catch (e) {} };
-const dataSig = () => state.behaviors.length + ":" + state.entries.length + ":" + JSON.stringify(state).length;
+const dataSig = () => state.behaviors.length + ":" + state.entries.length + ":" + JSON.stringify(state).length + ":" + hooks.appSig();
+// ONE backup for the whole app: Chief of Staff's own data plus Behaviors, in one object. Behaviors' fields keep
+// their old names (behaviors, entries, focuses, version), so the old Tally Ledger app can still restore it.
+const wholeApp = () => Object.assign({}, hooks.appData(), { app: "chief-of-staff", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries, focuses: state.focuses });
 
 async function api(path, opts = {}) {
   const headers = Object.assign({ apikey: CLOUD_KEY, "Content-Type": "application/json" }, opts.headers || {});
@@ -382,7 +385,7 @@ async function signIn(email, password, create) {
 async function backupNow() {
   const t = await token();
   await api("/rest/v1/backups", { method: "POST", headers: { Authorization: "Bearer " + t, Prefer: "return=minimal" },
-    body: JSON.stringify({ device: navigator.userAgent.slice(0, 120), app_version: DATA_V, behavior_count: state.behaviors.length, entry_count: state.entries.length, payload: JSON.parse(toJSON()) }) });
+    body: JSON.stringify({ device: navigator.userAgent.slice(0, 120), app_version: DATA_V, behavior_count: state.behaviors.length, entry_count: state.entries.length, payload: wholeApp() }) });
   cloud.last = new Date().toISOString(); cloud.lastSig = dataSig(); saveCloud();
 }
 async function restoreLatest() {
@@ -391,12 +394,15 @@ async function restoreLatest() {
   if (!rows || !rows.length) throw new Error("There's no cloud backup yet.");
   // on a new device the sample data is showing: replace it rather than mixing it in
   if (state.example) { state = fresh(); reindex(); }
-  return importText(JSON.stringify(rows[0].payload));
+  const pl = rows[0].payload, msgs = [];
+  if (Array.isArray(pl.behaviors) && Array.isArray(pl.entries)) msgs.push("Behaviors: " + importText(JSON.stringify(pl)));
+  if (Array.isArray(pl.nodes)) msgs.push(hooks.appImport(pl)); // older backups (Tally Ledger only) have no Chief of Staff part
+  render(); return msgs.join(" ");
 }
 async function cloudRun(job) {
-  if (cloudBusy) return; cloudBusy = true; cloudMsg = ""; if (sub === "data") render();
+  if (cloudBusy) return; cloudBusy = true; cloudMsg = ""; hooks.onCloud();
   try { cloudMsg = await job(); } catch (e) { cloudMsg = navigator.onLine === false || e instanceof TypeError ? "No connection right now. Your data is safe on this device; try again on Wi-Fi." : e.message; }
-  cloudBusy = false; if (sub === "data") render();
+  cloudBusy = false; hooks.onCloud();
 }
 function autoBackup() {
   if (!cloud.session || state.example || cloudBusy || navigator.onLine === false) return;
@@ -409,7 +415,7 @@ const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000
 function cloudCard() {
   const s = cloud.session;
   if (!s) return `<div class="card cloud"><h2>Cloud backup</h2>
-    <p class="note">Sign in to keep a copy of your data online. Your phone stays the main copy, and the app works offline as always.</p>
+    <p class="note">Sign in to keep a copy of the whole app online (Behaviors included). Your phone stays the main copy, and the app works offline as always.</p>
     <form id="b-authForm"><input id="b-authEmail" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
       <input id="b-authPass" type="password" autocomplete="${authMode === "up" ? "new-password" : "current-password"}" placeholder="Password${authMode === "up" ? " (8+ characters)" : ""}" aria-label="Password" minlength="${authMode === "up" ? 8 : 1}" required>
       <div class="btns"><button class="btn primary" type="submit"${cloudBusy ? " disabled" : ""}>${authMode === "up" ? "Create account" : "Sign in"}</button>
@@ -440,23 +446,10 @@ function focusCard() {
       <div class="btns"><button class="btn primary" id="b-startFocus">Start focus today</button></div>` : `<p class="note">Add behaviors first.</p>`}${hist}</div>`;
 }
 
-let exportKind = null;
 function renderData() {
   const all = state.behaviors;
   const first = state.entries.reduce((m, e) => e.d < m ? e.d : m, "9999");
-  $("#b-v-data").innerHTML = focusCard() + cloudCard() + `
-    <div class="card"><h2>Your raw data</h2>
-      <p class="note">${state.entries.length} entries across ${all.length} behaviors${state.entries.length ? `, from ${fmtDay(first)}` : ""}. Everything lives on this device. Nothing leaves it unless you turn on cloud backup.</p>
-      <div class="btns"><button class="btn" data-export="csv">Export CSV</button><button class="btn" data-export="json">Export JSON backup</button></div>
-      ${exportKind ? `<textarea id="b-exportBox" readonly aria-label="Export">${esc(exportKind === "csv" ? toCSV() : toJSON())}</textarea>
-      <div class="btns"><button class="btn sm primary" id="b-copyExport">Copy</button><button class="btn sm" id="b-dlExport">Download file</button></div>
-      <p class="note">One row per day a behavior happened. If Download doesn't respond, use Copy and paste into Notes, a spreadsheet or a file.</p>` : ""}
-    </div>
-    <div class="card"><h2>Import</h2>
-      <p class="note">Accepts this app's CSV or JSON, or any CSV with <span class="mono">date</span> (YYYY-MM-DD) and <span class="mono">behavior</span> columns, plus optional <span class="mono">polarity</span> and <span class="mono">value</span>. Entries are merged; nothing is overwritten.</p>
-      <input type="file" id="b-importFile" accept=".csv,.json,text/csv,application/json" aria-label="Choose a file">
-      <textarea id="b-importBox" placeholder="…or paste CSV / JSON here" aria-label="Paste data"></textarea>
-      <div class="btns"><button class="btn primary" id="b-importBtn">Import pasted data</button></div></div>
+  $("#b-v-data").innerHTML = focusCard() + `
     <div class="card manage"><h2>Behaviors</h2>
       <div class="rows">${all.map(b => `<div class="row"><div style="min-width:0">
           <input value="${esc(b.name)}" data-rename="${b.id}" aria-label="Name">
@@ -466,14 +459,9 @@ function renderData() {
             ? `<button class="btn sm danger" data-del-yes="${b.id}">Delete with entries</button><button class="btn sm" data-cancel>Keep</button>`
             : `<button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-kindflip="${b.id}" title="Switch Yes/No or Count">${isCount(b) ? "#" : "✓"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
       <p class="note">Archiving hides a behavior from the Log and charts but keeps its history. Points = what a behavior earns when done (or costs per slip). New points count from today on; past days keep their old points.</p></div>
-    <div class="card"><h2>Erase everything</h2>
-      ${pendingConfirm === "b-wipe" ? `<div class="confirm">Delete all ${state.entries.length} entries and ${all.length} behaviors from this device? <button class="btn sm danger" id="b-wipeYes">Erase</button><button class="btn sm" data-cancel>Cancel</button></div>`
-        : `<p class="note">Export a backup first. This can't be undone.</p><div><button class="btn danger" id="b-wipe">Erase all data</button></div>`}</div>`;
+    <p class="note">Backup, export, import and erase are in <b>⚙ Data</b> (top right), for the whole app at once.</p>`;
 }
 
-function download(name, text, type) {
-  try { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); } catch (e) { toast("Download isn't available here. Use Copy instead."); }
-}
 
 // ---------- render + events ----------
 function render() {
@@ -504,7 +492,6 @@ root.addEventListener("click", async ev => {
   if (ds.kindflip) { const b = byId(ds.kindflip); if (isCount(b)) delete b.kind; else b.kind = "count"; save(); render(); toast(isCount(b) ? "Now a Count behavior" : "Now a Yes/No behavior (counts are kept)"); return; }
   if (ds.pol) { newPol = ds.pol; root.querySelectorAll("[data-pol]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pol === newPol)); return; }
   if (ds.range) { range = +ds.range; saveUi(); render(); return; }
-  if (ds.export) { exportKind = exportKind === ds.export ? null : ds.export; render(); return; }
   if (ds.flip) { const b = byId(ds.flip); b.polarity = b.polarity === "pos" ? "neg" : "pos"; save(); render(); return; }
   if (ds.arch) { const b = byId(ds.arch); b.archived = !b.archived; save(); render(); return; }
   if (ds.del) { pendingConfirm = "del:" + ds.del; render(); return; }
@@ -521,19 +508,9 @@ root.addEventListener("click", async ev => {
       if (f) { if (f.start >= t) state.focuses = state.focuses.filter(x => x !== f); else f.end = addDays(t, -1); } // started today: just remove it
       save(); render(); toast("Focus ended. All behaviors count again."); break; }
     case "b-clearExample": state = fresh(); reindex(); save(); render(); toast("Cleared. Add your first behavior below."); break;
-    case "b-copyExport": { const box = $("#b-exportBox"); try { await navigator.clipboard.writeText(box.value); toast("Copied"); } catch (e) { box.focus(); box.select(); toast("Selected. Use your device's Copy."); } break; }
-    case "b-dlExport": { const stamp = todayKey(); exportKind === "csv" ? download(`tally-${stamp}.csv`, toCSV(), "text/csv") : download(`tally-backup-${stamp}.json`, toJSON(), "application/json"); break; }
-    case "b-importBtn": try { toast(importText($("#b-importBox").value)); render(); } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read. Check it's a complete export." : e.message); } break;
-    case "b-wipe": pendingConfirm = "b-wipe"; render(); break;
-    case "b-authMode": authMode = authMode === "up" ? "in" : "up"; cloudMsg = ""; render(); break;
-    case "b-cloudBackup": cloudRun(async () => { await backupNow(); return "Backed up. 🎉"; }); break;
-    case "b-cloudRestore": cloudRun(restoreLatest); break;
-    case "b-cloudOut": cloud = { session: null, last: null, lastSig: null }; saveCloud(); cloudMsg = "Signed out. Your data is still on this phone."; render(); break;
-    case "b-wipeYes": state = fresh(); pendingConfirm = null; reindex(); save(); render(); toast("All data erased"); break;
   }
 });
 root.addEventListener("submit", ev => {
-  if (ev.target.id === "b-authForm") { ev.preventDefault(); const email = $("#b-authEmail").value.trim(), pass = $("#b-authPass").value; cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); } return m; }); return; }
   if (ev.target.id !== "b-addForm") return; ev.preventDefault();
   const name = $("#b-newName").value.trim(); if (!name) return;
   if (state.example) { state = fresh(); reindex(); toast("Example data cleared"); }
@@ -546,7 +523,6 @@ root.addEventListener("change", ev => {
   else if (el.id === "b-focusSel") { focusB = el.value; render(); }
   else if (el.dataset.weight) { const b = byId(el.dataset.weight), v = Math.round(Number(el.value)); if (!(v >= 0 && v <= 100)) { el.value = ptsOn(b, todayKey()); toast("Points must be 0–100"); return; } if (setWeight(b, v)) { save(); toast(`${b.name}: ${v} pts from today on`); } }
   else if (el.dataset.rename) { const b = byId(el.dataset.rename), v = el.value.trim(); if (v) { b.name = v; save(); toast("Renamed"); } else el.value = b.name; }
-  else if (el.id === "b-importFile" && el.files[0]) { const r = new FileReader(); r.onload = () => { try { toast(importText(String(r.result))); render(); } catch (e) { toast(e.message); } }; r.readAsText(el.files[0]); }
 });
 // roll over to the new day if the app stays open past midnight
 let lastToday = todayKey();
@@ -570,6 +546,25 @@ return {
     if (hadData && !tooNew) save(); // stores a migrated copy (the untouched old one was copied aside first)
     render(); autoBackup();
   },
-  show() { if (!mounted) return; reload(); render(); autoBackup(); }
+  show() { if (!mounted) return; reload(); render(); autoBackup(); },
+  // ---- used by the app's ⚙ Data view: one backup for everything ----
+  data() { return { version: DATA_V, behaviors: state.behaviors, entries: state.entries, focuses: state.focuses }; },
+  summary() { return `${state.behaviors.length} behaviors · ${state.entries.length} behavior entries${state.focuses.length ? ` · ${state.focuses.length} focuses` : ""}`; },
+  csv: () => toCSV(),
+  importText(text) { const m = importText(text); render(); return m; }, // throws a readable Error when the text isn't usable
+  wipe() { state = fresh(); pendingConfirm = null; reindex(); save(); render(); },
+  cloudCard: () => cloudCard(),
+  cloudClick(id) {
+    switch (id) {
+      case "b-authMode": authMode = authMode === "up" ? "in" : "up"; cloudMsg = ""; hooks.onCloud(); return true;
+      case "b-cloudBackup": cloudRun(async () => { await backupNow(); return "Backed up. 🎉"; }); return true;
+      case "b-cloudRestore": cloudRun(restoreLatest); return true;
+      case "b-cloudOut": cloud = { session: null, last: null, lastSig: null }; saveCloud(); cloudMsg = "Signed out. Your data is still on this phone."; hooks.onCloud(); return true;
+    }
+    return false;
+  },
+  cloudSubmit() { const email = document.getElementById("b-authEmail").value.trim(), pass = document.getElementById("b-authPass").value;
+    cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); } return m; }); },
+  autoBackup: () => autoBackup()
 };
 })();

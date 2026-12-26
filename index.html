@@ -245,6 +245,8 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 #v-beh .bsub button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
 #v-beh .datebar{margin-top:12px}
 #v-beh .bwarn{margin:8px 0;padding:10px 12px;border:1px solid var(--neg);border-radius:10px;color:var(--neg);font-size:.88rem}
+#v-data .cloud input{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+#v-data .cloud form{display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
 <body>
@@ -583,21 +585,42 @@ function renderReader() {
 // Behaviors keeps its own data (localStorage "tally-ledger-v1", shared with the old Tally Ledger app)
 // and handles its own clicks; the handlers below ignore anything inside #v-beh.
 let behMounted = false;
+function mountBeh() {
+  if (behMounted || !window.Behaviors) return; behMounted = true;
+  window.Behaviors.mount($("#v-beh"), { toast, appData: () => state, appImport: j => cosImport(j), appSig: () => JSON.stringify(state).length + ":" + state.reminders.length, onCloud: () => { if (tab === "data") render(); } });
+}
 function renderBeh() {
   if (!window.Behaviors) { $("#v-beh").innerHTML = `<div class="card"><p class="note">Behaviors couldn't load. Reload the app.</p></div>`; return; }
-  if (!behMounted) { behMounted = true; window.Behaviors.mount($("#v-beh"), { toast }); } else window.Behaviors.show();
+  mountBeh(); window.Behaviors.show();
 }
 
+// ⚙ Data: ONE backup for the whole app (Chief of Staff's data + Behaviors), as a file or in the cloud.
+const wholeApp = () => ({ app: "chief-of-staff", ...state, ...(window.Behaviors ? window.Behaviors.data() : {}), exported_at: new Date().toISOString() });
 function renderData() {
+  const B = window.Behaviors;
   const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories`;
   $("#v-data").innerHTML = `
-    <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links. Everything lives on this device.</p>
-      <div class="btns"><button class="btn" id="exportBtn">Export JSON backup</button></div></div>
-    <div class="card"><h2>Import</h2><p class="note">Paste a Chief of Staff JSON backup. Items are merged by id; nothing on this device is deleted.</p>
-      <textarea id="importBox" placeholder="Paste JSON here" aria-label="Paste backup"></textarea>
+    <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
+      <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
+      <p class="note">One file holds the whole app, Behaviors included. The CSV is only for spreadsheets.</p></div>
+    ${B ? B.cloudCard() : ""}
+    <div class="card"><h2>Import</h2><p class="note">Paste a Chief of Staff backup (or an old Tally Ledger backup or CSV). Items are merged; nothing on this device is deleted.</p>
+      <textarea id="importBox" placeholder="Paste backup here" aria-label="Paste backup"></textarea>
       <div class="btns"><button class="btn primary" id="importBtn">Import</button></div></div>
-    <div class="card"><h2>Erase everything</h2><p class="note">Export a backup first. This can't be undone.</p>
+    <div class="card"><h2>Erase everything</h2><p class="note">Erases the whole app on this device, Behaviors included. Export a backup first. This can't be undone.</p>
       <div class="btns">${confirmDel === "all" ? `<button class="btn danger" id="wipeYes">Erase all</button><button class="btn" data-cancel>Cancel</button>` : `<button class="btn danger" id="wipe">Erase…</button>`}</div></div>`;
+}
+// Merge a backup's Chief of Staff part (by id; nothing here is deleted). Returns a message.
+function cosImport(j) {
+  if ((j.v || 1) > DATA_V) throw new Error("That backup is from a newer version. Reload the app first.");
+  let added = 0; for (const n of j.nodes || []) if (n && n.id && KINDS.includes(n.kind) && !byId(n.id)) { state.nodes.push(n); added++; }
+  for (const l of j.links || []) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
+  for (const x of j.people || []) if (x && x.id && !pById(x.id)) { state.people.push(x); added++; }
+  for (const a of j.agenda || []) if (a && a.id && !state.agenda.some(y => y.id === a.id)) { state.agenda.push(a); added++; }
+  for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
+  for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
+  normalizeRank(); normalizePri(); save();
+  return `Imported ${added} Chief of Staff item${added === 1 ? "" : "s"}.`;
 }
 
 function renderSheet() {
@@ -696,6 +719,7 @@ document.addEventListener("click", ev => {
   if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; if (ds.status === "open") delete n.pri; normalizePri(); save(); render(); return; }
   if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
   if ("cancel" in ds) { confirmDel = false; resolving = null; remEdit = null; remPanel = null; render(); return; }
+  if (el.id && el.id.startsWith("b-") && window.Behaviors && window.Behaviors.cloudClick(el.id)) return;
   switch (el.id) {
     case "remEditSave": { const r = rById(reading ? reading.q[reading.i] : remEdit); const v = $("#remEditBox").value.trim();
       const c = $("#remEditCat"); if (r && c) { if (c.value === "none") delete r.cat; else r.cat = c.value; }
@@ -714,23 +738,22 @@ document.addEventListener("click", ev => {
       state.links.push({ id: uid(), from: editing, to, type }); save(); render(); break; }
     case "del": confirmDel = editing; render(); break;
     case "delYes": removeNode(editing); editing = null; confirmDel = false; toast("Deleted"); render(); break;
-    case "exportBtn": { const blob = new Blob([JSON.stringify({ app: "chief-of-staff", ...state, exported_at: new Date().toISOString() }, null, 2)], { type: "application/json" });
+    case "exportBtn": { const blob = new Blob([JSON.stringify(wholeApp(), null, 2)], { type: "application/json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `chief-of-staff-${todayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
+    case "exportCsv": { const blob = new Blob([window.Behaviors.csv()], { type: "text/csv" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `behaviors-${todayKey()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); break; }
     case "importBtn": try {
-        const j = JSON.parse($("#importBox").value.trim());
-        if (!Array.isArray(j.nodes) || !Array.isArray(j.links)) throw new Error("That isn't a Chief of Staff backup.");
-        if ((j.v || 1) > DATA_V) throw new Error("That backup is from a newer version. Reload the app first.");
-        let added = 0; for (const n of j.nodes) if (n && n.id && KINDS.includes(n.kind) && !byId(n.id)) { state.nodes.push(n); added++; }
-        for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
-        for (const x of j.people || []) if (x && x.id && !pById(x.id)) { state.people.push(x); added++; }
-        for (const a of j.agenda || []) if (a && a.id && !state.agenda.some(y => y.id === a.id)) { state.agenda.push(a); added++; }
-        for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
-        for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
-        normalizeRank();
-        normalizePri(); save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
-      } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
+        const text = $("#importBox").value.trim(); if (!text) throw new Error("Paste a backup first.");
+        const msgs = [];
+        if (text[0] !== "{") msgs.push("Behaviors: " + window.Behaviors.importText(text)); // a CSV of behaviors
+        else { const j = JSON.parse(text);
+          if (!Array.isArray(j.nodes) && !Array.isArray(j.behaviors)) throw new Error("That isn't a Chief of Staff or Tally Ledger backup.");
+          if (Array.isArray(j.nodes)) msgs.push(cosImport(j));
+          if (Array.isArray(j.behaviors) && Array.isArray(j.entries) && window.Behaviors) msgs.push("Behaviors: " + window.Behaviors.importText(text)); }
+        toast(msgs.join(" ")); render();
+      } catch (e) { toast(e.message.startsWith("Unexpected") ? "That backup couldn't be read." : e.message); } break;
     case "wipe": confirmDel = "all"; render(); break;
-    case "wipeYes": state = empty(); confirmDel = false; save(); toast("Erased"); render(); break;
+    case "wipeYes": state = empty(); confirmDel = false; save(); if (window.Behaviors) window.Behaviors.wipe(); toast("Erased"); render(); break;
   }
 });
 document.addEventListener("change", ev => {
@@ -753,6 +776,7 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
+  if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
     const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; const cv = $("#newRemCat") && $("#newRemCat").value; if (cv && cv !== "none") nr.cat = cv; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
   if (ev.target.id === "addCat") { ev.preventDefault(); const v = $("#newCat").value.trim(); if (!v) return;
@@ -772,7 +796,7 @@ document.addEventListener("keydown", ev => {
   if (reading && !remPanel && ev.key === "ArrowRight" && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { reading.i++; render(); return; } if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
-save(); render();
+save(); mountBeh(); render();
 })();
 </script>
 <script>
