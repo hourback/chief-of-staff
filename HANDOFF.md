@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v9`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v10`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
@@ -69,6 +69,8 @@ affirmations, Beck Diet Solution tools.
   `behaviors.js`; its payload is the same whole-app object, and restore merges both parts. Behaviors' fields keep
   Tally's names so the old Tally app can still read a backup. Caveat until step 4: the old Tally app, if still
   used, uploads Behaviors-only backups.
+- ⚙ Data shows "Storage used": the localStorage total for the whole website (chars × 2 bytes) against ~5 MB.
+  Attachments (videos/links/PDFs on reminders) are planned; files would move to IndexedDB (see the decision record).
   Next (step 4): point the old Tally URL here, then archive the tally-ledger repo (keep Pages for the redirect).
 - Reminder categories (v5, decision record: issue #15): filter chips (All / each category / No category);
   reading reads the chosen chip; Categories box to add, rename, 📌 pin, delete (reminders are kept, uncategorized),
