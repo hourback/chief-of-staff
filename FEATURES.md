@@ -55,6 +55,7 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🧪 **Cloud backup** for the whole app (same sign-in as Tally Ledger's): back up now, restore latest, automatic hourly.
 - **Import** (merges, never deletes; also takes old Tally Ledger backups and CSVs), **Erase everything** (with confirm).
 - Behaviors as CSV, for spreadsheets.
+- 🧪 **Storage used**: how much of the phone's ~5 MB for this website the app uses, safety copies included.
 
 ## Safety nets ✅
 - Works **offline**; everything is saved on your phone.

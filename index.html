@@ -596,13 +596,24 @@ function renderBeh() {
 
 // ⚙ Data: ONE backup for the whole app (Chief of Staff's data + Behaviors), as a file or in the cloud.
 const wholeApp = () => ({ app: "chief-of-staff", ...state, ...(window.Behaviors ? window.Behaviors.data() : {}), exported_at: new Date().toISOString() });
+// Storage used: everything this website keeps in localStorage (Chief of Staff, Behaviors, safety copies).
+// Browsers allow about 5 MB per website for it; text is stored as 2 bytes per character.
+const STORAGE_LIMIT = 5 * 1024 * 1024;
+function storageLine() {
+  let chars = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); chars += k.length + (localStorage.getItem(k) || "").length; } } catch (e) { return ""; }
+  const bytes = chars * 2, pct = bytes / STORAGE_LIMIT * 100, kb = bytes / 1024;
+  const size = kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
+  return `<div><span class="label">Storage used</span><div class="bar" style="height:8px;border-radius:4px;background:var(--empty);overflow:hidden;margin:6px 0 4px" role="img" aria-label="${pct.toFixed(1)} percent used"><div style="height:100%;width:${Math.min(100, Math.max(pct, .5))}%;background:${pct > 80 ? "var(--neg)" : "var(--accent)"}"></div></div>
+    <p class="note">${size} of about 5 MB (${pct < 1 ? pct.toFixed(1) : Math.round(pct)}%), including safety copies.${pct > 80 ? " Getting full: tell Sophie so we can move to bigger storage." : ""}</p></div>`;
+}
 function renderData() {
   const B = window.Behaviors;
   const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
-      <p class="note">One file holds the whole app, Behaviors included. The CSV is only for spreadsheets.</p></div>
+      <p class="note">One file holds the whole app, Behaviors included. The CSV is only for spreadsheets.</p>
+      ${storageLine()}</div>
     ${B ? B.cloudCard() : ""}
     <div class="card"><h2>Import</h2><p class="note">Paste a Chief of Staff backup (or an old Tally Ledger backup or CSV). Items are merged; nothing on this device is deleted.</p>
       <textarea id="importBox" placeholder="Paste backup here" aria-label="Paste backup"></textarea>
