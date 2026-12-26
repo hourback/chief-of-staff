@@ -15,12 +15,14 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Tick ✓ to mark done (done items stay visible for the day, crossed out). Tap a name to open its editor.
 - 🗓 Planned: opinionated suggestions ("do this next"), the pinned reminder card, the daily plan.
 
-### ✔ Behaviors ✅ (moving in)
-- Your Tally Ledger, shown **inside** Chief of Staff in a frame. Same data, same cloud backup.
-- Inside it: Log (Build/Avoid, Yes/No and Count behaviors, points per behavior, ⭐ day points), Insights
-  (points per day, points by week, rates, streaks), Data (points per behavior, 🎯 Focus, export/import, cloud backup).
+### ✔ Behaviors 🧪 (rebuilt natively, preview)
+- Your Tally Ledger, now **part of Chief of Staff** (no more frame): same look, one set of tabs. Same saved data,
+  same cloud backup; the old Tally Ledger app keeps working side by side until we retire it.
+- A switch at the top: **Log** (Build/Avoid, Yes/No and Count behaviors, points per behavior, ⭐ day points,
+  ‹ › to log past days), **Insights** (points per day, points by week, rates, streaks, one behavior up close),
+  **Manage** (🎯 Focus, rename, points, archive). Backups are in ⚙ Data, for the whole app.
 - 🎯 **Focus**: pick a few behaviors; until you end it, only they count toward points and averages.
-- 🗓 Next: rebuilt natively, so it's part of Chief of Staff itself (one look, one set of tabs). See issue #13.
+- 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
@@ -48,9 +50,11 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - **Links** between any two items: *serves*, *is also part of*, *is blocked by*, *is waiting on*.
 - Deleting an item moves what was inside it up one level; nothing is lost.
 
-## ⚙ Data (button at the top right) ✅
-- Counts of everything, **Export JSON backup**, **Import** (merges, never deletes), Erase everything (with confirm).
-- 🗓 Cloud backup for Chief of Staff (Tally Ledger's cloud backup already covers Behaviors).
+## ⚙ Data (button at the top right) ✅ (🧪 one backup for everything)
+- Counts of everything, **Export backup (everything)**: one file with the whole app, Behaviors included.
+- 🧪 **Cloud backup** for the whole app (same sign-in as Tally Ledger's): back up now, restore latest, automatic hourly.
+- **Import** (merges, never deletes; also takes old Tally Ledger backups and CSVs), **Erase everything** (with confirm).
+- Behaviors as CSV, for spreadsheets.
 
 ## Safety nets ✅
 - Works **offline**; everything is saved on your phone.

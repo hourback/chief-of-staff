@@ -74,8 +74,9 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Yes/No** | A behavior you log once a day: did it or didn't. | Count |
 | **Count** | A behavior you log as a number per day (e.g. 3 coffees). | Yes/No |
 | **Log** | (verb) To record what happened. (noun) The screen where you do it. | |
+| **Manage** | *(Proposed)* The Behaviors screen for setting up behaviors, Focus, backup, export and import. Was Tally Ledger's "Data" tab; renamed so it isn't confused with the app's ⚙ Data button. | Data |
 | **Entry** | One logged record: a behavior on a day (with its count, if a Count behavior). | |
-| **Points** (per behavior) | How many points a behavior earns each time you do it (or costs per slip). Set in the Data tab. New points count from the day you set them; past days keep their old points. | Weight |
+| **Points** (per behavior) | How many points a behavior earns each time you do it (or costs per slip). Set in Behaviors › Manage. New points count from the day you set them; past days keep their old points. | Weight |
 | **Day points** (⭐) | The raw score for one day: points earned minus points lost to slips. Raw points are the main score. | XP, Balance |
 | **Weight** | Reserved for a future view: how much a behavior counts *relative to the others*, as a percentage of the whole. Not on any screen yet. | Points |
 | **XP** | A running total that only goes up (Build points only). Proposed, not built. | Balance |

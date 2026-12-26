@@ -11,7 +11,7 @@ points (today a separate app, `hourback/tally-ledger`), event and life-context l
 affirmations, Beck Diet Solution tools.
 
 ## Stack
-- Static PWA: `index.html` (all HTML, CSS, JS inline), `sw.js` (cache-first), `manifest.webmanifest`,
+- Static PWA: `index.html` (HTML, CSS, JS inline), `behaviors.js` (the Behaviors module), `sw.js` (cache-first), `manifest.webmanifest`,
   icons. No build step, no framework, no npm. Same conventions as `hourback/tally-ledger`.
 - History: `main` began as a README for "Eve" (June 2026). The `cursor/*` branches hold early Flutter
   scaffolds (Eve dashboard, "Aether" AI-memory app). History only; not the current stack. Don't delete.
@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v7`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v9`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
@@ -56,10 +56,20 @@ affirmations, Beck Diet Solution tools.
 - Reminders tab: list for managing (full text, ⤒ top, ⭐ always show, 📦 archive, tap to edit) and
   reading mode (one card, Next, optional 5/10-minute limit; ⭐, ↑/↓ 5 places, 💤 snooze 1d/1w/1m,
   📦 done with it, ✏️ edit, 💬 timestamped notes).
-- Behaviors tab (Dec 2026, step 2 of moving Tally Ledger in): an iframe of `/tally-ledger/` on the same
-  origin, so it uses the same localStorage (`tally-ledger-v1`) and cloud backup; nothing is copied.
-  Next: rebuild the Behaviors screens natively here (same storage key), then point the old Tally URL here.
-  Data moved from the tab bar to the "⚙ Data" header button.
+- Behaviors tab (step 3 of issue #13): Tally Ledger rebuilt natively in `behaviors.js` (`window.Behaviors`,
+  mounted into `#v-beh`; sub-switch Log / Insights / Manage). Its logic is Tally's, moved over unchanged: same
+  localStorage key `tally-ledger-v1` (its own DATA_V 4, MIGRATE, `-before-vN` safety copies), same Supabase cloud
+  backup (key `tally-ledger-v1-cloud`). Element ids start with `b-`; its listeners are on `#v-beh` and the main
+  handlers ignore events inside `#v-beh` (ids like `wipeYes` exist in both). It re-reads storage when shown and on
+  `storage` events, so the old Tally Ledger app can still be used side by side. A new device starts empty
+  (no example data) and nothing is written until a change. Data is the "⚙ Data" header button.
+- ONE BACKUP for the whole app (owner's decision, Dec 2026): ⚙ Data exports one JSON file = Chief of Staff state
+  + Behaviors fields (`behaviors`, `entries`, `focuses`, `version`), imports it (also old Tally backups/CSV), erases
+  both, and holds the cloud backup card. The cloud code (Supabase, same account/session key) stays in
+  `behaviors.js`; its payload is the same whole-app object, and restore merges both parts. Behaviors' fields keep
+  Tally's names so the old Tally app can still read a backup. Caveat until step 4: the old Tally app, if still
+  used, uploads Behaviors-only backups.
+  Next (step 4): point the old Tally URL here, then archive the tally-ledger repo (keep Pages for the redirect).
 - Reminder categories (v5, decision record: issue #15): filter chips (All / each category / No category);
   reading reads the chosen chip; Categories box to add, rename, 📌 pin, delete (reminders are kept, uncategorized),
   and a setting to hide the floating button. The pinned category's button (`#fab`) floats above the tab bar.
