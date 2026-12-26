@@ -19,14 +19,14 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v4`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v5`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
 - localStorage key `chief-of-staff-v1`:
   `{v:3, nodes:[{id,kind,title,notes,status,parent,due,today,created,doneAt?,pri?}], links:[{id,from,to,type}],
    people:[{id,name,role,created}], agenda:[{id,person,text,kind,status,created,resolvedOn?,resolution?}],
-   reminders:[{id,text,status,star,rank?,created,lastSeen?,snoozeUntil?,archivedOn?,notes:[{at,text}]}]}`
+   reminders:[{id,text,status,star,sit?,rank?,created,lastSeen?,snoozeUntil?,archivedOn?,notes:[{at,text}]}]}`
   - `kind`: sphere | area | goal | project | task (ranked in that order).
   - `parent` = the one "home" place in the tree; must be a node of a higher rank (spheres have none).
   - `status`: open | done | archived. `today`: on today's list. `due`: YYYY-MM-DD or null.
@@ -52,7 +52,9 @@ affirmations, Beck Diet Solution tools.
   date + notes, Resolved list with reopen. Keep real names and health details out of this repo.
 - Reminders tab: list for managing (full text, ⤒ top, ⭐ always show, 📦 archive, tap to edit) and
   reading mode (one card, Next, optional 5/10-minute limit; ⭐, ↑/↓ 5 places, 💤 snooze 1d/1w/1m,
-  📦 done with it, ✏️ edit, 💬 timestamped notes). Categories/contexts are a later feature.
+  📦 done with it, ✏️ edit, 💬 timestamped notes).
+- Situations: `sit` is absent (General) or "going" (Getting going). A big "🚀 Get me going" button
+  reads only Getting-going reminders; regular reading reads General ones. More situations later.
 
 ## Next 3 steps
 1. Owner reviews the MVP and names their spheres of life; adjust from real use.
