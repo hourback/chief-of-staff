@@ -48,7 +48,10 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 
 | Term | Meaning | Not to be confused with |
 |---|---|---|
-| **Today** | The list of what you chose (or must) do today. | |
+| **Today** | The tab the app opens on (the start page): greeting, quote, Jump in, and Today's list. | |
+| **Today's list** *(Proposed)* | What you chose (or must) do today. | |
+| **Quote** *(Proposed)* | A short saying shown on the start page, one per day. Built-in ones, plus **My quotes** you add. | Reminder |
+| **Jump in** *(Proposed)* | The start page's quick buttons to the things you most often begin with. | |
 | **On today's list (☀)** | You picked this item for today. | Due |
 | **Due** | The date a task or project must be done by. On or after that date it shows in Today. | Target date |
 | **Target date** | The date you aim to reach a goal. A hope with a plan, not a hard deadline. | Due |
@@ -116,6 +119,7 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 |---|---|
 | **On this device** | Your data is stored on your phone, not on a server. |
 | **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
+| **About** *(Proposed)* | The ⓘ page: what the app is, privacy, how to report a bug or suggest a feature, docs. |
 | **Export / Import** | Save your data to a file / bring a file's data in. Import adds; it never deletes. |
 
 ---

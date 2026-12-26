@@ -9,8 +9,13 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 
 ## Tabs (bottom bar, left to right)
 
-### ☀ Today ✅
-- Shows tasks and projects that are **on today's list** (☀) or **due today or earlier**.
+### ☀ Today ✅ (🧪 now the start page)
+- 🧪 **Start page**: the app always opens here. A greeting with the date, then a **quote** that stays the same all day.
+  *Another* shows the next one, *Hide this one* retires a built-in quote, *My quotes* lets you add your own
+  (and show only yours). About 26 built-in quotes from historical figures, chosen for accurate wording.
+- 🧪 **Jump in**: one-tap buttons to log a behavior, log an event (with today's count), read reminders,
+  your top project, People (open agenda items) and the Life map.
+- **Today's list** shows tasks and projects that are **on today's list** (☀) or **due today or earlier**.
 - Every item shows **why** it matters: the sphere › area › goal › project it lives in.
 - Tick ✓ to mark done (done items stay visible for the day, crossed out). Tap a name to open its editor.
 - 🗓 Planned: opinionated suggestions ("do this next"), the pinned reminder card, the daily plan.
@@ -63,6 +68,10 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - **Import** (merges, never deletes; also takes old Tally Ledger backups and CSVs), **Erase everything** (with confirm).
 - Behaviors as CSV, for spreadsheets.
 - 🧪 **Storage used**: how much of the phone's ~5 MB for this website the app uses, safety copies included.
+
+## ⓘ About (button at the top right) 🧪
+- What the app is, its founding line ("It guides you, but you always hold the keys."), version and data format.
+- Privacy in one line, **Report a bug / Suggest a feature** (GitHub issues), who made it, and links to the docs.
 
 ## Safety nets ✅
 - Works **offline**; everything is saved on your phone.

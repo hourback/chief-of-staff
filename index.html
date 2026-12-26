@@ -259,11 +259,26 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:.8rem;color:var(--ink)}
 .chips button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.hello{margin:16px 0 4px}
+.hello h2{font-size:1.5rem}
+.quote{margin:0;padding:4px 0 0}
+.quote p{font-family:var(--display);font-size:1.18rem;line-height:1.35;margin:0}
+.quote footer{margin-top:8px;color:var(--muted);font-size:.88rem}
+.qacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.jump{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jump button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;min-height:60px;color:var(--ink)}
+.jump button .j1{display:block;font-weight:600}
+.jump button .j2{display:block;font-size:.8rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.myq{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.myq div{flex:1;min-width:0}
+.about a{color:var(--accent)}
+.about ul{margin:6px 0 0;padding-left:20px}
+.about li{margin:4px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
+  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
   <section class="view" id="v-today"></section>
   <section class="view" id="v-beh" hidden></section>
   <section class="view" id="v-projects" hidden></section>
@@ -272,6 +287,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-tree" hidden></section>
   <section class="view" id="v-ev" hidden></section>
   <section class="view" id="v-data" hidden></section>
+  <section class="view about" id="v-about" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -321,12 +337,14 @@ const rank = k => KINDS.indexOf(k);
 //     settings:{pin: category id | null (shown as a floating button on every screen), showPin: true|false}.
 //     The old built-in "getting going" set (reminder.sit === "going") becomes an ordinary category, pinned.
 // v6: events:[{id, at:"YYYY-MM-DDTHH:MM" (local time), text, tags:[...], n? (count, when more than 1), note?, src? ("qel" = imported from Quick Event Logger), created? (not on imports)}]. No scores, ever.
-const DATA_V = 6;
+// v7: quotes:[{id, text, by?, created}] (your own quotes; the built-in ones live in the code).
+//     settings.hiddenQuotes: [built-in quote ids you hid], settings.myQuotesOnly: true|false.
+const DATA_V = 7;
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  5: s => ({ ...s, events: [] }) };
+  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }) };
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -341,9 +359,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.settings = { pin: null, showPin: true, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -431,10 +449,83 @@ const catLabel = id => id === "none" ? "No category" : (cById(id) || {}).name ||
 const catOptions = sel => `<option value="none"${sel === "none" ? " selected" : ""}>No category</option>` + state.categories.map(c => `<option value="${c.id}"${sel === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("");
 function startReading(cat, mins = 0) { reading = { q: readingQueue(cat), i: 0, until: mins ? Date.now() + mins * 60000 : null, cat }; remPanel = null; }
 try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
+tab = "today"; // the app always opens on its start page
 const saveUi = () => { try { localStorage.setItem(KEY + "-ui", JSON.stringify({ tab, open: [...open] })); } catch (e) {} };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
 const kindChip = k => `<span class="chip kind k-${k}">${KIND_NAME[k]}</span>`;
 
+// ---------- start page (Today) ----------
+// Built-in quotes: only ones whose wording and source are well documented. Ids never change
+// (a hidden quote is remembered by id), so add new ones at the end with a new id.
+const QUOTES = [
+  ["q1", "Knowing is not enough; we must apply. Willing is not enough; we must do.", "Johann Wolfgang von Goethe"],
+  ["q2", "We suffer more often in imagination than in reality.", "Seneca"],
+  ["q3", "The journey of a thousand miles begins with a single step.", "Lao Tzu"],
+  ["q4", "Well begun is half done.", "Aristotle"],
+  ["q5", "The best way out is always through.", "Robert Frost"],
+  ["q6", "You must do the thing you think you cannot do.", "Eleanor Roosevelt"],
+  ["q7", "Lost time is never found again.", "Benjamin Franklin"],
+  ["q8", "Well done is better than well said.", "Benjamin Franklin"],
+  ["q9", "One today is worth two tomorrows.", "Benjamin Franklin"],
+  ["q10", "Begin at once to live, and count each separate day as a separate life.", "Seneca"],
+  ["q11", "First say to yourself what you would be; and then do what you have to do.", "Epictetus"],
+  ["q12", "Waste no more time arguing about what a good man should be. Be one.", "Marcus Aurelius"],
+  ["q13", "The impediment to action advances action. What stands in the way becomes the way.", "Marcus Aurelius"],
+  ["q14", "He who has a why to live can bear almost any how.", "Friedrich Nietzsche"],
+  ["q15", "Everything can be taken from a man but one thing: the last of the human freedoms, to choose one's attitude in any given set of circumstances.", "Viktor Frankl"],
+  ["q16", "Life is like riding a bicycle. To keep your balance you must keep moving.", "Albert Einstein"],
+  ["q17", "Ever tried. Ever failed. No matter. Try again. Fail again. Fail better.", "Samuel Beckett"],
+  ["q18", "Habit is habit, and not to be flung out of the window by any man, but coaxed downstairs a step at a time.", "Mark Twain"],
+  ["q19", "Do not let what you cannot do interfere with what you can do.", "John Wooden"],
+  ["q20", "Make each day your masterpiece.", "John Wooden"],
+  ["q21", "Do what you can, with what you have, where you are.", "Theodore Roosevelt"],
+  ["q22", "I am not afraid of storms, for I am learning how to sail my ship.", "Louisa May Alcott"],
+  ["q23", "Dare to be wise; begin!", "Horace"],
+  ["q24", "Order and simplification are the first steps toward the mastery of a subject.", "Thomas Mann"],
+  ["q25", "Fall seven times, stand up eight.", "Japanese proverb"],
+  ["q26", "Little by little, one travels far.", "Spanish proverb"]
+].map(([id, text, by]) => ({ id, text, by, builtIn: true }));
+let quoteShift = 0, quotesOpen = false;
+function quotePool() {
+  const mine = state.quotes.map(q => ({ ...q, builtIn: false }));
+  if (state.settings.myQuotesOnly && mine.length) return mine;
+  const hidden = new Set(state.settings.hiddenQuotes || []);
+  return QUOTES.filter(q => !hidden.has(q.id)).concat(mine);
+}
+// Same quote all day (so it doesn't jump around on every visit); "Another" steps through the rest.
+function quoteNow() {
+  const pool = quotePool(); if (!pool.length) return null;
+  const d = new Date(), day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5) + d.getFullYear() * 366;
+  return pool[((day + quoteShift) % pool.length + pool.length) % pool.length];
+}
+function quoteCard() {
+  const q = quoteNow(), nHidden = (state.settings.hiddenQuotes || []).length;
+  return `<div class="card">${q ? `<blockquote class="quote"><p>“${esc(q.text)}”</p><footer>${q.by ? esc(q.by) : "Unknown"}${q.builtIn ? "" : " · one of your quotes"}</footer></blockquote>` : `<p class="note">No quotes to show. Add your own below.</p>`}
+    <div class="qacts"><button class="btn sm" id="qNext">↻ Another</button>${q && q.builtIn ? `<button class="btn sm" data-qhide="${q.id}">Hide this one</button>` : ""}<button class="btn sm" id="qMine" aria-expanded="${quotesOpen}">✎ My quotes (${state.quotes.length})</button></div>
+    ${quotesOpen ? `<div style="margin-top:12px">
+      <form id="addQuote" class="evform"><input type="text" id="qText" placeholder="A quote that helps you" aria-label="Quote" autocomplete="off"><input type="text" id="qBy" placeholder="Who said it (optional)" aria-label="Who said it" autocomplete="off" style="margin-top:6px"><div class="btns"><button class="btn primary" type="submit">Add quote</button></div></form>
+      ${state.quotes.map(x => `<div class="myq"><div>“${esc(x.text)}”${x.by ? ` <span class="muted">· ${esc(x.by)}</span>` : ""}</div><button class="btn sm" data-qdel="${x.id}" aria-label="Delete quote">🗑</button></div>`).join("")}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="myQuotesOnly" ${state.settings.myQuotesOnly ? "checked" : ""} ${state.quotes.length ? "" : "disabled"}> Show only my quotes</label>
+      ${nHidden ? `<div class="btns"><button class="btn sm" id="qUnhide">Show the ${nHidden} hidden quote${nHidden === 1 ? "" : "s"} again</button></div>` : ""}</div>` : ""}</div>`;
+}
+function jumpCard() {
+  const t = todayKey(), pin = pinned(), cat = pin && readingQueue(pin.id).length ? pin.id : null, nRead = readingQueue(cat).length;
+  const evToday = state.events.filter(e => e.at.slice(0, 10) === t).reduce((a, e) => a + (e.n || 1), 0);
+  const agenda = state.agenda.filter(a => a.status === "open").length, top = openProjects()[0];
+  const b = (attrs, icon, one, two) => `<button ${attrs}><span class="j1">${icon} ${one}</span><span class="j2">${two}</span></button>`;
+  return `<div class="card"><h2 style="margin-bottom:10px">Jump in</h2><div class="jump">
+    ${b('data-tab="beh"', "✔", "Log a behavior", "Behaviors")}
+    ${b('data-tab="ev"', "📝", "Log an event", evToday ? `${evToday} logged today` : "Nothing logged today")}
+    ${nRead ? b(`data-readcat="${cat || "all"}"`, "💡", "Read reminders", `${nRead} ${pin && cat ? "in " + esc(pin.name) : "waiting"}`) : b('data-tab="rem"', "💡", "Reminders", "Add a few to read")}
+    ${b('data-tab="projects"', "🗂", "Top project", top ? esc(top.title) : "No projects yet")}
+    ${b('data-tab="people"', "👥", "People", agenda ? `${agenda} agenda item${agenda === 1 ? "" : "s"}` : "No open agenda items")}
+    ${b('data-tab="tree"', "🌳", "Life map", "The big picture")}</div></div>`;
+}
+function hello() {
+  const d = new Date(), h = d.getHours();
+  const part = h < 5 ? "Still up?" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return `<div class="hello"><h2>${part}</h2><div class="muted">${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div></div>`;
+}
 function renderToday() {
   const t = todayKey();
   const live = state.nodes.filter(n => n.status !== "archived" && (n.kind === "task" || n.kind === "project"));
@@ -446,10 +537,37 @@ function renderToday() {
       <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
       <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
       <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
-  $("#v-today").innerHTML = `
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today</h2><span class="label">${done} done · ${left} to go</span></div>
+  $("#v-today").innerHTML = hello() + quoteCard() + jumpCard() + `
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
     <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
+}
+
+// ---------- About ----------
+// The app's own facts. A copy of the app run by someone else changes only this block.
+const ABOUT = {
+  version: "2026-12-26",
+  by: "Ali",
+  byLinks: [["GitHub profile", "https://github.com/hourback"], ["Personal website", "https://www.alijnabavi.info/"]],
+  repo: "https://github.com/hourback/chief-of-staff"
+};
+function renderAbout() {
+  const doc = f => `${ABOUT.repo}/blob/main/${f}`;
+  $("#v-about").innerHTML = `
+    <div class="card"><h2>Chief of Staff</h2>
+      <p class="note">A personal guide for your day and your life: what to do now, why it matters, and what keeps you going.<br><b>It guides you, but you always hold the keys.</b></p>
+      <p class="note">Version ${ABOUT.version} · data format v${DATA_V}</p></div>
+    <div class="card"><h2>Your privacy</h2><p class="note">Everything you enter stays on this device. Nothing is sent anywhere unless you turn on cloud backup in ⚙ Data.</p></div>
+    <div class="card"><h2>Get in touch</h2><p class="note">Found a bug, or have an idea? Tell us. (GitHub asks you to sign in with a free account.)</p>
+      <ul><li><a href="${ABOUT.repo}/issues/new?title=Bug%3A%20&body=What%20happened%3A%0A%0AWhat%20I%20expected%3A%0A%0APhone%20or%20computer%2C%20and%20browser%3A%0A" target="_blank" rel="noopener">Report a bug</a></li>
+        <li><a href="${ABOUT.repo}/issues/new?title=Idea%3A%20" target="_blank" rel="noopener">Suggest a feature</a></li>
+        <li><a href="${ABOUT.repo}/issues" target="_blank" rel="noopener">See what's planned</a></li></ul></div>
+    <div class="card"><h2>Made by ${esc(ABOUT.by)}</h2><ul>${ABOUT.byLinks.map(([l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join("")}</ul></div>
+    <div class="card"><h2>Documentation</h2><ul>
+      <li><a href="${doc("FEATURES.md")}" target="_blank" rel="noopener">Every feature, and what's coming</a></li>
+      <li><a href="${doc("GLOSSARY.md")}" target="_blank" rel="noopener">The words the app uses</a></li>
+      <li><a href="${doc("HANDOFF.md")}" target="_blank" rel="noopener">How it's built (for developers)</a></li>
+      <li><a href="${ABOUT.repo}" target="_blank" rel="noopener">Source code</a></li></ul></div>`;
 }
 
 function renderProjects() {
@@ -738,7 +856,7 @@ function storageLine() {
 }
 function renderData() {
   const B = window.Behaviors;
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events`;
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
@@ -761,6 +879,7 @@ function cosImport(j) {
   for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
   for (const e of j.events || []) if (e && e.id && e.text && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.at || "") && !state.events.some(x => x.id === e.id)) { state.events.push(e); added++; }
   for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
+  for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
   normalizeRank(); normalizePri(); save();
   return `Imported ${added} Chief of Staff item${added === 1 ? "" : "s"}.`;
 }
@@ -800,8 +919,8 @@ function renderSheet() {
 
 function render() {
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -826,12 +945,17 @@ document.addEventListener("click", ev => {
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
   if (ds.tab) { tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (el.id === "qNext") { quoteShift++; render(); return; }
+  if (el.id === "qMine") { quotesOpen = !quotesOpen; render(); return; }
+  if (ds.qhide) { state.settings.hiddenQuotes = [...new Set([...(state.settings.hiddenQuotes || []), ds.qhide])]; save(); toast("Hidden. You won't see that quote again."); render(); return; }
+  if (el.id === "qUnhide") { state.settings.hiddenQuotes = []; save(); toast("Hidden quotes are back"); render(); return; }
+  if (ds.qdel) { state.quotes = state.quotes.filter(q => q.id !== ds.qdel); if (!state.quotes.length) state.settings.myQuotesOnly = false; save(); toast("Quote deleted"); render(); return; }
   if (ds.tw) { open.has(ds.tw) ? open.delete(ds.tw) : open.add(ds.tw); saveUi(); render(); return; }
   if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
   if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
-  if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat); render(); scrollTo(0, 0); return; }
+  if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat === "all" ? null : ds.readcat); render(); scrollTo(0, 0); return; }
   if (ds.evwhen) { evWhen = ds.evwhen; const t = $("#evText").value, g = $("#evTags").value; render(); $("#evText").value = t; $("#evTags").value = g; return; }
   if (ds.evaddtag) { const box = $("#evTags"), cur = parseTags(box.value); if (!cur.includes(ds.evaddtag)) cur.push(ds.evaddtag); box.value = cur.join(", "); el.setAttribute("aria-pressed", "true"); return; }
   if (ds.evsort) { evSort = ds.evsort; render(); return; }
@@ -926,6 +1050,7 @@ document.addEventListener("change", ev => {
       .then(files => { qel = { files }; render(); }).catch(() => toast("Couldn't read that file."));
     return; }
   if (el.dataset && el.dataset.catname) { const c = cById(el.dataset.catname), v = el.value.trim(); if (!c) return; if (v) { c.name = v; save(); toast("Renamed"); remOpenCats = true; render(); } else el.value = c.name; return; }
+  if (el.id === "myQuotesOnly") { state.settings.myQuotesOnly = el.checked; quoteShift = 0; save(); render(); return; }
   if (el.id === "showPin") { state.settings.showPin = el.checked; save(); toast(el.checked ? "Quick button shows on every screen" : "Quick button hidden (still here in Reminders)"); remOpenCats = true; render(); return; }
   if (el.id === "p-name" || el.id === "p-role") { const p = pById(person); if (!p) return;
     const v = el.value.trim(); if (el.id === "p-name") { if (v) p.name = v; else el.value = p.name; } else p.role = v; save(); return; }
@@ -944,6 +1069,8 @@ document.addEventListener("change", ev => {
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
+  if (ev.target.id === "addQuote") { ev.preventDefault(); const text = $("#qText").value.trim(); if (!text) return; const by = $("#qBy").value.trim();
+    const q = { id: uid(), text, created: new Date().toISOString() }; if (by) q.by = by; state.quotes.push(q); save(); toast("Quote added"); render(); return; }
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
     const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; const cv = $("#newRemCat") && $("#newRemCat").value; if (cv && cv !== "none") nr.cat = cv; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
   if (ev.target.id === "addEv") { ev.preventDefault(); const v = $("#evText").value.trim(); if (!v) { toast("Write what happened first"); return; }
