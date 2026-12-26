@@ -51,7 +51,6 @@ header.top h1{white-space:nowrap}
 .gear{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:10px;height:34px;padding:0 10px;font-size:.84rem;color:var(--muted)}
 .gear[aria-selected=true]{color:var(--ink);font-weight:600}
 #v-beh{padding-top:10px}
-#behFrame{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--bg);height:calc(100vh - 170px);height:calc(100dvh - 170px - env(safe-area-inset-bottom,0px))}
 section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .note{font-size:.86rem;color:var(--muted);margin:0}
@@ -154,6 +153,98 @@ nav.tabs button .i{font-size:1.15rem}
 nav.tabs button[aria-selected=true]{color:var(--ink);font-weight:600}
 #toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.88rem;z-index:30;max-width:90vw}
 textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px;font-family:var(--mono);font-size:.78rem}
+/* Behaviors tab: Tally Ledger's own styles, scoped to #v-beh so they never touch the rest of the app. */
+#v-beh .datebar{display:flex;align-items:center;gap:8px}
+#v-beh .datebar button{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:40px;height:40px;font-size:1.1rem}
+#v-beh .datebar .d{flex:1;text-align:center;display:flex;flex-direction:column}
+#v-beh .datebar .d strong{font-family:var(--display);font-size:1.1rem}
+#v-beh .datebar input[type=date]{border:0;background:transparent;color:var(--muted);text-align:center;font-size:.8rem}
+#v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
+#v-beh .bview{display:flex;flex-direction:column;gap:22px;padding-top:18px}
+#v-beh .group{display:flex;flex-direction:column;gap:8px}
+#v-beh .group-head{display:flex;justify-content:space-between;align-items:baseline}
+#v-beh .focusbar{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent,#3b6);border-radius:12px;padding:10px 12px;font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+#v-beh details.outside summary{cursor:pointer;color:var(--muted);font-size:.88rem;padding:6px 0}
+#v-beh details.outside .rows{opacity:.8}
+#v-beh .fpick{display:flex;flex-direction:column;gap:6px}
+#v-beh .fpick label{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 0;border-top:1px solid var(--line)}
+#v-beh .fpick label:first-child{border-top:0}
+#v-beh .fpick input{width:22px;height:22px;flex:none}
+#v-beh .rows{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#v-beh .row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+#v-beh .row:first-child{border-top:0}
+#v-beh .row .name{font-weight:500;min-width:0;overflow-wrap:anywhere}
+#v-beh .strip{display:flex;gap:3px;margin-top:6px}
+#v-beh .strip i{width:9px;height:9px;border-radius:2px;background:var(--empty)}
+#v-beh .strip i.on.p{background:var(--pos)}
+#v-beh .strip i.on.n{background:var(--neg)}
+#v-beh .strip i.cur{outline:1.5px solid var(--muted);outline-offset:1px}
+#v-beh .tog{min-width:92px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:.88rem;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s}
+#v-beh .tog.p.on{background:var(--pos);border-color:var(--pos);color:var(--surface)}
+#v-beh .tog.n.on{background:var(--neg);border-color:var(--neg);color:var(--surface)}
+#v-beh .tog.p:not(.on){color:var(--pos)}
+#v-beh .tog.n:not(.on){color:var(--neg)}
+#v-beh .cnt{display:flex;align-items:center;gap:6px}
+#v-beh .cnt button{width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:transparent;font-size:1.25rem;font-weight:600;line-height:1}
+#v-beh .cnt.p button{color:var(--pos)}
+#v-beh .cnt.n button{color:var(--neg)}
+#v-beh .cnt.p button.inc{background:var(--pos);border-color:var(--pos);color:var(--surface)}
+#v-beh .cnt.n button.inc{background:var(--neg);border-color:var(--neg);color:var(--surface)}
+#v-beh .cnt button:disabled{opacity:.35}
+#v-beh .cnt output{min-width:2ch;text-align:center;font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
+#v-beh .empty{padding:16px;color:var(--muted);font-size:.9rem}
+#v-beh .daysum{display:flex;gap:10px;flex-wrap:wrap}
+#v-beh .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
+#v-beh .chip.p{background:var(--pos-soft);color:var(--pos)}
+#v-beh .chip.n{background:var(--neg-soft);color:var(--neg)}
+#v-beh .chip.x{background:var(--empty);color:var(--muted)}
+#v-beh form.add{display:flex;gap:8px;flex-wrap:wrap}
+#v-beh form.add input[type=text]{flex:1 1 180px;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#v-beh .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+#v-beh .seg button{border:0;background:transparent;padding:0 12px;height:42px;font-size:.88rem;font-weight:500;color:var(--muted)}
+#v-beh .seg button[aria-pressed=true].p{background:var(--pos-soft);color:var(--pos)}
+#v-beh .seg button[aria-pressed=true].n{background:var(--neg-soft);color:var(--neg)}
+#v-beh .seg button[aria-pressed=true].a{background:var(--empty);color:var(--ink)}
+#v-beh .btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:.9rem}
+#v-beh .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#v-beh .btn.danger{color:var(--neg);border-color:var(--neg)}
+#v-beh .btn.sm{height:34px;padding:0 12px;font-size:.82rem}
+#v-beh .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#v-beh .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+#v-beh .tile .v{font-family:var(--display);font-size:1.6rem;font-weight:700;line-height:1}
+#v-beh .tile .v.p{color:var(--pos)}
+#v-beh .tile .v.n{color:var(--neg)}
+#v-beh .tile .s{font-size:.75rem;color:var(--muted)}
+#v-beh .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+#v-beh .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#v-beh .chart{width:100%;overflow-x:auto}
+#v-beh .chart svg{display:block;width:100%;height:auto}
+#v-beh .legend{display:flex;gap:14px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
+#v-beh .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+#v-beh select{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 8px;max-width:100%}
+#v-beh table{border-collapse:collapse;width:100%;font-size:.86rem}
+#v-beh th,#v-beh td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);white-space:nowrap}
+#v-beh th{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;border-top:0}
+#v-beh td.r,#v-beh th.r{text-align:right}
+#v-beh td .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c)}
+#v-beh .tablewrap{overflow-x:auto}
+#v-beh .bar{height:6px;border-radius:3px;background:var(--empty);width:64px;display:inline-block;vertical-align:middle;margin-left:6px;overflow:hidden}
+#v-beh .bar b{display:block;height:100%;background:var(--c)}
+#v-beh textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font:12px/1.4 var(--mono)}
+#v-beh .btns{display:flex;gap:8px;flex-wrap:wrap}
+#v-beh .manage .row{grid-template-columns:1fr;gap:8px}
+#v-beh .manage .wt{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);margin-top:6px}
+#v-beh .manage .wt input{flex:none;width:4.5em;min-width:4.5em;border-bottom:1px solid var(--line);border:1px solid var(--line);border-radius:8px;padding:4px 6px;text-align:right;font-weight:600;color:var(--ink)}
+#v-beh .manage input{width:100%;min-width:0;border:0;border-bottom:1px dashed var(--line);background:transparent;padding:4px 0;font-weight:500}
+#v-beh .note{font-size:.84rem;color:var(--muted);margin:0}
+#v-beh .confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.86rem}
+#v-beh .cloud input{height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+#v-beh .cloud form{display:flex;flex-direction:column;gap:8px}
+#v-beh .bsub{margin:0 0 4px}
+#v-beh .bsub button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+#v-beh .datebar{margin-top:12px}
+#v-beh .bwarn{margin:8px 0;padding:10px 12px;border:1px solid var(--neg);border-radius:10px;color:var(--neg);font-size:.88rem}
 </style>
 </head>
 <body>
@@ -179,6 +270,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 <button class="fab" id="fab" hidden></button>
 <div id="toast" hidden></div>
 
+<script src="behaviors.js"></script>
 <script>
 (() => {
 "use strict";
@@ -487,14 +579,13 @@ function renderReader() {
       <button class="btn primary next" data-next>Next →</button></div>`;
 }
 
-// ---------- behaviors (step 2 of moving Tally Ledger in) ----------
-// For now the Behaviors tab shows the Tally Ledger app itself. Same web address, so it uses the very
-// same saved data (localStorage key tally-ledger-v1) and cloud backup: nothing is copied or moved.
-// The iframe is made once and kept, so switching tabs doesn't reload it.
+// ---------- behaviors (step 3 of moving Tally Ledger in: rebuilt natively, see behaviors.js) ----------
+// Behaviors keeps its own data (localStorage "tally-ledger-v1", shared with the old Tally Ledger app)
+// and handles its own clicks; the handlers below ignore anything inside #v-beh.
+let behMounted = false;
 function renderBeh() {
-  if ($("#behFrame")) return;
-  $("#v-beh").innerHTML = `<iframe id="behFrame" src="/tally-ledger/" title="Behaviors (Tally Ledger)"></iframe>
-    <p class="note">This is your Tally Ledger, now inside Chief of Staff, with the same data and the same backups.</p>`;
+  if (!window.Behaviors) { $("#v-beh").innerHTML = `<div class="card"><p class="note">Behaviors couldn't load. Reload the app.</p></div>`; return; }
+  if (!behMounted) { behMounted = true; window.Behaviors.mount($("#v-beh"), { toast }); } else window.Behaviors.show();
 }
 
 function renderData() {
@@ -565,6 +656,7 @@ function promptAdd(kind, parentId) {
 }
 
 document.addEventListener("click", ev => {
+  if (ev.target.closest && ev.target.closest("#v-beh")) return; // Behaviors handles its own clicks
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
@@ -642,7 +734,7 @@ document.addEventListener("click", ev => {
   }
 });
 document.addEventListener("change", ev => {
-  const el = ev.target;
+  const el = ev.target; if (el.closest && el.closest("#v-beh")) return;
   if (el.dataset && el.dataset.catname) { const c = cById(el.dataset.catname), v = el.value.trim(); if (!c) return; if (v) { c.name = v; save(); toast("Renamed"); remOpenCats = true; render(); } else el.value = c.name; return; }
   if (el.id === "showPin") { state.settings.showPin = el.checked; save(); toast(el.checked ? "Quick button shows on every screen" : "Quick button hidden (still here in Reminders)"); remOpenCats = true; render(); return; }
   if (el.id === "p-name" || el.id === "p-role") { const p = pById(person); if (!p) return;
@@ -660,6 +752,7 @@ document.addEventListener("change", ev => {
   }
 });
 document.addEventListener("submit", ev => {
+  if (ev.target.closest("#v-beh")) return;
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
     const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; const cv = $("#newRemCat") && $("#newRemCat").value; if (cv && cv !== "none") nr.cat = cv; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
   if (ev.target.id === "addCat") { ev.preventDefault(); const v = $("#newCat").value.trim(); if (!v) return;
