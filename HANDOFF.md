@@ -1,7 +1,7 @@
 # HANDOFF: Chief of Staff
 
 Read this first if you are an AI assistant (or a person) picking up this repo cold.
-Keep it current: every PR that changes behavior, data shape, or plans updates this file.
+Feature list for humans: `FEATURES.md` (update it in every PR). Keep it current: every PR that changes behavior, data shape, or plans updates this file.
 
 ## What the app is
 A personal "chief of staff": an opinionated, offline-first app that guides an overwhelmed person
