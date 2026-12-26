@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v11`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v12`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)

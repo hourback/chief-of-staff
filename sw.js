@@ -1,6 +1,6 @@
 // Cache-first service worker: the app shell is cached on install so it opens with no network.
 // Bump CACHE whenever a cached file changes, or installed phones keep the old version.
-const CACHE = "cos-v11";
+const CACHE = "cos-v12";
 const SHELL = ["./", "./index.html", "./behaviors.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png"];
 // cache: "reload" skips the browser's HTTP cache. Without it, an update could store the OLD index.html
 // (GitHub Pages lets browsers reuse files for 10 minutes) and then serve it forever, cache-first.
