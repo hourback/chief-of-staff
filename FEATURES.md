@@ -32,12 +32,14 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Resolve an item with a date and notes on how it was settled; Resolved list with reopen.
 
 ### 💡 Reminders ✅
-- **List** (managing): full text of every reminder, ⤒ top, ⭐ always show, 📦 archive, 🚀 getting going, tap to edit.
+- **List** (managing): full text of every reminder, ⤒ top, ⭐ always show, 📦 archive, tap to edit text or category.
 - **Reading mode**: one reminder at a time in big text, **Next →**. Order: ⭐ first, then up to 3 you haven't
   seen in 14+ days (rotation), then the rest by rank. On each card: ⭐, ↑/↓ importance, 💤 snooze, 📦 done with it,
   ✏️ edit, 💬 timestamped note. Optional 5- or 10-minute limit.
-- 🚀 **Get me going** button: reads only the "Getting going" reminders.
-- 🗓 Next: your own categories, one pinned as a floating button on every screen (can be hidden). See issue #15.
+- 🧪 **Categories** (your own): chips at the top show one category at a time, and reading reads that one.
+  Add, rename, 📌 pin or delete them in the Categories box (deleting keeps the reminders).
+- 🧪 **Quick button**: the pinned category floats as a big button on every screen, above the tab bar.
+  It starts as "🚀 Get me going" (your old getting-going reminders). A checkbox hides it. See issue #15.
 - 🗓 One-time bulk import of your existing reminders (Todoist, Docs, Trello), done by Sophie, not a user feature.
 
 ### 🌳 Life map ✅ (first draft: test and tweak)
