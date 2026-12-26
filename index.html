@@ -45,6 +45,13 @@ button{cursor:pointer}
 header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top,0px)) 0 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 header.top h1{font-size:1.5rem;letter-spacing:-.01em}
 #store{font-family:var(--mono);color:var(--muted);font-size:.75rem}
+.hright{display:flex;align-items:center;gap:8px}
+header.top h1{white-space:nowrap}
+@media (max-width:480px){#store.ok{display:none}}
+.gear{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:10px;height:34px;padding:0 10px;font-size:.84rem;color:var(--muted)}
+.gear[aria-selected=true]{color:var(--ink);font-weight:600}
+#v-beh{padding-top:10px}
+#behFrame{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--bg);height:calc(100vh - 170px);height:calc(100dvh - 170px - env(safe-area-inset-bottom,0px))}
 section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .note{font-size:.86rem;color:var(--muted);margin:0}
@@ -144,8 +151,9 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>Chief of Staff</h1><span id="store">saved on this device</span></header>
+  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
   <section class="view" id="v-today"></section>
+  <section class="view" id="v-beh" hidden></section>
   <section class="view" id="v-projects" hidden></section>
   <section class="view" id="v-people" hidden></section>
   <section class="view" id="v-rem" hidden></section>
@@ -154,11 +162,11 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
+  <button data-tab="beh" aria-selected="false"><span class="i">✔</span>Behaviors</button>
   <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
   <button data-tab="people" aria-selected="false"><span class="i">👥</span>People</button>
   <button data-tab="rem" aria-selected="false"><span class="i">💡</span>Reminders</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
-  <button data-tab="data" aria-selected="false"><span class="i">{ }</span>Data</button>
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
 <div id="toast" hidden></div>
@@ -259,7 +267,7 @@ if (!tooNew) normalizePri();
 function save() {
   if (tooNew) { $("#store").textContent = "not saving: data is from a newer version, reload to update"; return; }
   try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; } catch (e) { memoryOnly = true; }
-  $("#store").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device";
+  $("#store").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device"; $("#store").classList.toggle("ok", !memoryOnly);
 }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
@@ -444,6 +452,16 @@ function renderReader() {
       <button class="btn primary next" data-next>Next →</button></div>`;
 }
 
+// ---------- behaviors (step 2 of moving Tally Ledger in) ----------
+// For now the Behaviors tab shows the Tally Ledger app itself. Same web address, so it uses the very
+// same saved data (localStorage key tally-ledger-v1) and cloud backup: nothing is copied or moved.
+// The iframe is made once and kept, so switching tabs doesn't reload it.
+function renderBeh() {
+  if ($("#behFrame")) return;
+  $("#v-beh").innerHTML = `<iframe id="behFrame" src="/tally-ledger/" title="Behaviors (Tally Ledger)"></iframe>
+    <p class="note">This is your Tally Ledger, now inside Chief of Staff, with the same data and the same backups.</p>`;
+}
+
 function renderData() {
   const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders`;
   $("#v-data").innerHTML = `
@@ -490,9 +508,9 @@ function renderSheet() {
 }
 
 function render() {
-  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "projects", "people", "rem", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else renderData();
+  document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  ["today", "beh", "projects", "people", "rem", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else renderData();
   renderSheet();
 }
 
