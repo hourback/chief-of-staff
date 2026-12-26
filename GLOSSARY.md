@@ -48,6 +48,8 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 
 | Term | Meaning | Not to be confused with |
 |---|---|---|
+| **Start page** *(Approved, Dec 26)* | The page the app opens on. Not "dashboard": a dashboard suggests metrics, and statistics are never the point of this page (a few useful ones may appear). | Dashboard |
+| **Readings** *(Proposed)* | The bottom-bar page that holds everything you read: Who I am, Reminders, Plans. | |
 | **Today** | The tab the app opens on (the start page): greeting, quote, Jump in, and Today's list. | |
 | **Today's list** *(Proposed)* | What you chose (or must) do today. | |
 | **Quote** *(Proposed)* | A short saying shown on the start page, one per day. Built-in ones, plus **My quotes** you add. | Reminder |

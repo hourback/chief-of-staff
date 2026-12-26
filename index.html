@@ -303,7 +303,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <button data-tab="ev" aria-selected="false"><span class="i">📝</span>Events</button>
   <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
   <button data-tab="people" aria-selected="false"><span class="i">👥</span>People</button>
-  <button data-tab="rem" aria-selected="false"><span class="i">💡</span>Reminders</button>
+  <button data-tab="read" aria-selected="false"><span class="i">📖</span>Readings</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
@@ -535,32 +535,40 @@ function jumpCard() {
 // ---------- morning readings + plans ----------
 // Opinionated on purpose: "Who I am" is built in and always read first. The app never writes its words.
 const WHO_NAME = "Who I am";
-let whoEditing = false, readStep = 0, planOpen = null, planEditing = null, planQuery = "";
+let whoEditing = false, readStep = 0 /* 0 = the Readings page, 1 = reading Who I am */, planOpen = null, planEditing = null, planQuery = "";
 const readToday = () => state.who.readOn === todayKey();
 function morningCard() {
   if (!state.who.text) return `<div class="card mr"><h2>Morning readings</h2><p class="note">Start with <b>${WHO_NAME}</b>: the person you are becoming, written as if it's already true. It's read first every morning.</p><button class="btn primary" data-tab="read" data-whonew="1">✍️ Write ${WHO_NAME}</button></div>`;
-  if (!readToday()) return `<div class="card mr"><h2>Morning readings</h2><button class="btn primary" data-tab="read">☀ Start with ${WHO_NAME}</button><p class="note">A few minutes that set the tone for the day.</p></div>`;
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>✓ Morning readings done today</span><button class="btn sm" data-tab="read">Read again</button></div></div>`;
+  if (!readToday()) return `<div class="card mr"><h2>Morning readings</h2><button class="btn primary" data-tab="read" data-readwho="1">☀ Start with ${WHO_NAME}</button><p class="note">A few minutes that set the tone for the day.</p></div>`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>✓ Morning readings done today</span><button class="btn sm" data-tab="read" data-readwho="1">Read again</button></div></div>`;
 }
 function renderRead() {
-  if (whoEditing || !state.who.text) {
+  if (whoEditing) {
     $("#v-read").innerHTML = `<div class="card"><h2>${WHO_NAME}</h2>
       <p class="note">Describe the person you are becoming <b>in the present tense</b>, as if it's already true: how you act, think, treat people and handle hard moments. For example: "I am steady. When someone asks me for something I'm not comfortable with, I say no calmly." Write it in your own words; nobody else writes this for you.</p>
       <textarea class="whoedit" id="whoText" aria-label="${WHO_NAME}" placeholder="I am…">${esc(state.who.text)}</textarea>
-      <div class="btns"><button class="btn primary" id="whoSave">Save</button>${state.who.text ? `<button class="btn" id="whoCancel">Cancel</button>` : `<button class="btn" data-tab="today">Later</button>`}</div></div>`;
+      <div class="btns"><button class="btn primary" id="whoSave">Save</button><button class="btn" id="whoCancel">${state.who.text ? "Cancel" : "Later"}</button></div></div>`;
     return;
   }
-  if (readStep === 0) {
+  if (readStep === 1 && state.who.text) {
     $("#v-read").innerHTML = `<div class="card reader"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${WHO_NAME}</span><button class="btn sm" id="whoEdit">Edit</button></div>
       <div class="big">${esc(state.who.text)}</div>
       <div class="btns"><button class="btn primary" id="whoDone">I've read it ✓</button></div></div>`;
     return;
   }
+  // The Readings page: one doorway to everything you read. Who I am first, then reminders, then plans.
   const cats = state.categories.map(c => ({ c, n: readingQueue(c.id).length })).filter(x => x.n), all = readingQueue(null).length;
-  $("#v-read").innerHTML = `<div class="card mr"><h2>More readings</h2><p class="note">${WHO_NAME} ✓. Read more now if you like.</p>
-    ${cats.map(x => `<button class="btn" data-readcat="${x.c.id}">${esc(x.c.name)} (${x.n})</button>`).join("")}
-    ${all ? `<button class="btn" data-readcat="all">All reminders (${all})</button>` : `<p class="note">Add reminders and they show up here to read.</p>`}
-    <button class="btn primary" data-tab="today">Done for this morning</button></div>`;
+  const plans = state.plans.slice().sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || "")).slice(0, 5);
+  $("#v-read").innerHTML = `
+    <div class="card mr"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><span class="label">${!state.who.text ? "not written yet" : readToday() ? "✓ read today" : "not read today"}</span></div>
+      ${state.who.text ? `<button class="btn primary" id="whoRead">${readToday() ? "Read again" : "☀ Read it now"}</button>` : `<p class="note">The person you are becoming, in your own words. Read first every morning.</p><button class="btn primary" id="whoEdit">✍️ Write it</button>`}</div>
+    <div class="card mr"><h2>Reminders</h2>
+      ${cats.map(x => `<button class="btn" data-readcat="${x.c.id}">${esc(x.c.name)} (${x.n})</button>`).join("")}
+      ${all ? `<button class="btn" data-readcat="all">All reminders (${all})</button>` : `<p class="note">No reminders to read yet.</p>`}
+      <button class="btn sm" data-tab="rem">Add or change reminders</button></div>
+    <div class="card mr"><h2>Plans</h2><p class="note">One page for each hard situation.</p>
+      ${plans.map(x => `<button class="btn" data-planopen="${x.id}" style="text-align:left">🧭 ${esc(x.title)}</button>`).join("")}
+      <button class="btn sm" data-tab="plans">${state.plans.length ? `All plans (${state.plans.length})` : "+ Write your first plan"}</button></div>`;
 }
 function renderPlans() {
   const p = planOpen && state.plans.find(x => x.id === planOpen);
@@ -983,7 +991,8 @@ function renderSheet() {
 }
 
 function render() {
-  document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab; // Reminders and Plans live inside Readings
+  document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
   ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans"].forEach(v => $("#v-" + v).hidden = v !== tab);
   if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else renderData();
   renderSheet(); renderFab();
@@ -1009,13 +1018,14 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
-  if (ds.tab) { if (ds.tab === "read") { readStep = 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
-  if (el.id === "whoSave") { const v = $("#whoText").value.trim(); if (!v) { toast("Write at least one line first"); return; } state.who = { ...state.who, text: v, updated: new Date().toISOString() }; whoEditing = false; readStep = 0; save(); toast("Saved"); render(); return; }
+  if (ds.tab) { if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (el.id === "whoSave") { const v = $("#whoText").value.trim(); if (!v) { toast("Write at least one line first"); return; } state.who = { ...state.who, text: v, updated: new Date().toISOString() }; whoEditing = false; readStep = 1; save(); toast("Saved"); render(); return; }
   if (el.id === "whoCancel") { whoEditing = false; render(); return; }
+  if (el.id === "whoRead") { readStep = 1; render(); scrollTo(0, 0); return; }
   if (el.id === "whoEdit") { whoEditing = true; render(); return; }
-  if (el.id === "whoDone") { state.who.readOn = todayKey(); readStep = 1; save(); render(); scrollTo(0, 0); return; }
+  if (el.id === "whoDone") { state.who.readOn = todayKey(); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
   if (el.id === "planNew") { planEditing = "new"; confirmDel = false; render(); return; }
-  if (ds.planopen) { planOpen = ds.planopen; render(); scrollTo(0, 0); return; }
+  if (ds.planopen) { tab = "plans"; planEditing = null; planOpen = ds.planopen; render(); scrollTo(0, 0); return; }
   if (ds.planedit) { planEditing = ds.planedit; confirmDel = false; render(); return; }
   if (el.id === "planBack") { planOpen = null; render(); return; }
   if (el.id === "planCancel") { planEditing = null; confirmDel = false; render(); return; }
