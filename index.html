@@ -253,6 +253,9 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .evrow .x{border:0;background:transparent;text-align:left;padding:0;font:inherit;color:inherit;overflow-wrap:anywhere}
 .evday{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 0 2px}
 .evform input[type=text],.evform input[type=search],.evform input[type=datetime-local],.evform textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px 10px;color:var(--ink)}
+.evtype{display:grid;grid-template-columns:1fr 4.2em auto auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.evtype:first-child{border-top:0}
+.evtype input{width:100%;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 6px;color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:.8rem;color:var(--ink)}
 .chips button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
@@ -603,7 +606,7 @@ function mountBeh() {
   window.Behaviors.mount($("#v-beh"), { toast, appData: () => state, appImport: j => cosImport(j), appSig: () => JSON.stringify(state).length + ":" + state.reminders.length, onCloud: () => { if (tab === "data") render(); } });
 }
 // ---------- events: "this happened", with time and tags. No points, no judgment. ----------
-let evWhen = "now", evEdit = null, evQuery = "", evTag = null, evDays = 30;
+let evWhen = "now", evEdit = null, evQuery = "", evTag = null, evDays = 30, evSort = "recent", evAllTypes = false, evRename = null;
 const nowLocal = () => { const d = new Date(); return `${todayKey()}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const evSorted = () => [...state.events].sort((a, b) => b.at.localeCompare(a.at) || (b.created || "").localeCompare(a.created || ""));
 const parseTags = v => [...new Set(String(v || "").split(",").map(t => t.trim().replace(/^#/, "")).filter(Boolean))];
@@ -611,10 +614,29 @@ const fmtTime = at => { const [h, m] = at.slice(11, 16).split(":").map(Number); 
 const fmtDayLong = k => { const t = todayKey(), d = new Date(k + "T12:00"); const y = new Date(); y.setDate(y.getDate() - 1);
   return k === t ? "Today" : k === `${y.getFullYear()}-${pad(y.getMonth() + 1)}-${pad(y.getDate())}` ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };
 function evTagsByUse() { const c = {}; state.events.forEach(e => (e.tags || []).forEach(t => c[t] = (c[t] || 0) + 1)); return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)); }
-function evAgain() { // events you log often (last 30 days), for one-tap logging
-  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), c = new Map();
-  evSorted().filter(e => e.at.slice(0, 10) >= since).forEach(e => { const k = e.text.trim().toLowerCase(); const x = c.get(k) || { n: 0, e }; x.n++; c.set(k, x); });
-  return [...c.values()].filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map(x => x.e);
+// Event types = the different things you log (events grouped by name). Log one again in one tap.
+function evTypes() {
+  const m = new Map();
+  for (const e of state.events) { const k = e.text.trim().toLowerCase(); const t = m.get(k);
+    if (!t) m.set(k, { name: e.text.trim(), last: e.at, n: 1, tags: e.tags || [], unit: e.n }); else { t.n++; if (e.at > t.last) { t.last = e.at; t.name = e.text.trim(); t.tags = e.tags || []; } } }
+  const list = [...m.values()];
+  return evSort === "az" ? list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })) : list.sort((a, b) => b.last.localeCompare(a.last));
+}
+const fmtAgo = at => { const d = Math.round((Date.parse(todayKey()) - Date.parse(at.slice(0, 10))) / 864e5); return d <= 0 ? "today " + fmtTime(at) : d === 1 ? "yesterday" : d < 60 ? `${d} days ago` : at.slice(0, 10); };
+function evTypesHtml() {
+  const types = evTypes(); if (!types.length) return "";
+  const shown = evAllTypes ? types : types.slice(0, 8);
+  return `<div class="card evform"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2>Log again</h2>
+      <div class="seg" role="group" aria-label="Sort"><button type="button" data-evsort="recent" aria-pressed="${evSort === "recent"}">Recent</button><button type="button" data-evsort="az" aria-pressed="${evSort === "az"}">A–Z</button></div></div>
+    <div>${shown.map((t, i) => evRename === t.name.toLowerCase() ? `<div class="evrow" style="grid-template-columns:1fr"><div class="field" style="gap:6px">
+        <input type="text" id="evRenameBox" value="${esc(t.name)}" aria-label="New name">
+        <p class="note">Renames all ${t.n} "${esc(t.name)}" event${t.n === 1 ? "" : "s"}.</p>
+        <div class="btns"><button class="btn sm primary" id="evRenameSave">Rename</button><button class="btn sm" data-cancel>Cancel</button></div></div></div>`
+      : `<div class="evtype"><div style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${esc(t.name)}</div><div class="note">${t.n}× · last ${esc(fmtAgo(t.last))}</div></div>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="#" data-evnum="${i}" aria-label="Number for ${esc(t.name)} (optional)">
+        <button class="btn sm primary" data-evlog="${i}" aria-label="Log ${esc(t.name)} now">+ Log</button>
+        <button class="btn sm" data-evren="${i}" aria-label="Rename ${esc(t.name)}" title="Rename">✏️</button></div>`).join("")}</div>
+    ${types.length > 8 ? `<div class="btns"><button class="btn sm" data-evalltypes>${evAllTypes ? "Show fewer" : `Show all ${types.length}`}</button></div>` : ""}</div>`;
 }
 function evListHtml() {
   const q = evQuery.trim().toLowerCase(), cutoff = new Date(Date.now() - (evDays - 1) * 864e5); const ck = `${cutoff.getFullYear()}-${pad(cutoff.getMonth() + 1)}-${pad(cutoff.getDate())}`;
@@ -627,29 +649,29 @@ function evListHtml() {
     const k = e.at.slice(0, 10); if (k !== day) { if (day) out += "</div>"; day = k; out += `<div class="evday">${esc(fmtDayLong(k))}</div><div>`; }
     out += evEdit === e.id ? `<div class="evrow evform" style="grid-template-columns:1fr"><div class="field" style="gap:6px">
         <textarea id="evEditText" aria-label="What happened">${esc(e.text)}</textarea>
-        <div style="display:flex;gap:8px"><input type="datetime-local" id="evEditAt" value="${esc(e.at)}" aria-label="When" style="flex:1"><label class="label" style="display:flex;align-items:center;gap:6px">Count <input type="number" id="evEditN" min="1" max="999" value="${e.n || 1}" style="width:4.5em;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--surface);color:var(--ink)"></label></div>
+        <div style="display:flex;gap:8px"><input type="datetime-local" id="evEditAt" value="${esc(e.at)}" aria-label="When" style="flex:1"><label class="label" style="display:flex;align-items:center;gap:6px">Number <input type="number" id="evEditN" min="0" step="any" value="${e.n ?? ""}" placeholder="—" style="width:4.5em;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--surface);color:var(--ink)"></label></div>
         <input type="text" id="evEditTags" value="${esc((e.tags || []).join(", "))}" placeholder="tags, comma separated" aria-label="Tags">
         <textarea id="evEditNote" placeholder="Note (optional)" aria-label="Note">${esc(e.note || "")}</textarea>
         <div class="btns">${confirmDel === "ev:" + e.id ? `<button class="btn sm danger" data-evdelyes="${e.id}">Delete</button><button class="btn sm" data-cancel>Keep</button>`
           : `<button class="btn sm primary" id="evSave">Save</button><button class="btn sm" data-cancel>Cancel</button><button class="btn sm danger" data-evdel="${e.id}">Delete</button>`}</div></div></div>`
-      : `<div class="evrow"><span class="t">${fmtTime(e.at)}</span><button class="x" data-evedit="${e.id}" title="Tap to edit">${esc(e.text)}${e.n > 1 ? ` <span class="chip">×${e.n}</span>` : ""}${(e.tags || []).map(t => ` <span class="chip">#${esc(t)}</span>`).join("")}${e.note ? `<div class="note">${esc(e.note)}</div>` : ""}</button></div>`;
+      : `<div class="evrow"><span class="t">${fmtTime(e.at)}</span><button class="x" data-evedit="${e.id}" title="Tap to edit">${esc(e.text)}${e.n !== undefined && e.n !== 1 ? ` <span class="chip">${esc(String(e.n))}</span>` : ""}${(e.tags || []).map(t => ` <span class="chip">#${esc(t)}</span>`).join("")}${e.note ? `<div class="note">${esc(e.note)}</div>` : ""}</button></div>`;
   }
   out += "</div>";
   if (!(q || evTag) && evSorted().some(e => e.at.slice(0, 10) < ck)) out += `<div class="btns" style="margin-top:10px"><button class="btn sm" data-evolder>Show older</button></div>`;
   return out;
 }
 function renderEvents() {
-  const tags = evTagsByUse(), again = evAgain();
+  const tags = evTagsByUse();
   $("#v-ev").innerHTML = `
     <div class="card evform"><h2>What happened?</h2>
       <form class="field" id="addEv" style="gap:8px">
         <textarea id="evText" placeholder="e.g. Woke up 7:10, felt rested" aria-label="What happened" style="min-height:56px"></textarea>
-        <input type="text" id="evTags" placeholder="tags, comma separated (optional)" aria-label="Tags" autocomplete="off">
+        <div style="display:flex;gap:8px"><input type="text" id="evTags" placeholder="tags, comma separated (optional)" aria-label="Tags" autocomplete="off" style="flex:1"><input type="number" id="evNum" inputmode="decimal" min="0" step="any" placeholder="Number" aria-label="Number (optional): amount, mg, how many" style="width:6.5em"></div>
         ${tags.length ? `<div class="chips" aria-label="Your tags">${tags.slice(0, 12).map(t => `<button type="button" data-evaddtag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : ""}
         <div class="seg" role="group" aria-label="When" style="align-self:flex-start"><button type="button" data-evwhen="now" aria-pressed="${evWhen === "now"}">Now</button><button type="button" data-evwhen="earlier" aria-pressed="${evWhen === "earlier"}">Earlier</button></div>
         ${evWhen === "earlier" ? `<input type="datetime-local" id="evAt" value="${nowLocal()}" max="${nowLocal()}" aria-label="When it happened">` : ""}
-        <div class="btns"><button class="btn primary" type="submit">Log</button></div></form>
-      ${again.length ? `<span class="label">Again, right now</span><div class="chips">${again.map(e => `<button type="button" data-evagain="${e.id}">↻ ${esc(e.text.length > 40 ? e.text.slice(0, 38) + "…" : e.text)}</button>`).join("")}</div>` : ""}</div>
+        <div class="btns"><button class="btn primary" type="submit">Log</button></div></form></div>
+    ${evTypesHtml()}
     <div class="card evform"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Your events</h2><span class="label">${state.events.length} logged</span></div>
       <input type="search" id="evSearch" value="${esc(evQuery)}" placeholder="Search" aria-label="Search events">
       ${tags.length ? `<div class="chips"><button type="button" data-evfilter="" aria-pressed="${!evTag}">All</button>${tags.map(t => `<button type="button" data-evfilter="${esc(t)}" aria-pressed="${evTag === t}">#${esc(t)}</button>`).join("")}</div>` : ""}
@@ -661,12 +683,12 @@ function renderEvents() {
           <span class="label">${esc(f.file)}</span>
           <label class="note">Event name <input type="text" data-qelname="${i}" value="${esc(f.name)}" aria-label="Event name"></label>
           <label class="note">Tags <input type="text" data-qeltags="${i}" value="${esc(f.tags)}" aria-label="Tags"></label>
-          <p class="note"><b>${f.rows.length}</b> events, ${f.rows.length ? `${esc(f.rows[0].at.slice(0, 10))} to ${esc(f.rows[f.rows.length - 1].at.slice(0, 10))}` : "none"}${f.notes ? ` · ${f.notes} with notes` : ""}${f.counted ? ` · ${f.counted} with a count above 1` : ""}${f.bad ? ` · <b>${f.bad} lines couldn't be read</b> (skipped)` : ""}.</p></div>`).join("")}
+          <p class="note"><b>${f.rows.length}</b> events, ${f.rows.length ? `${esc(f.rows[0].at.slice(0, 10))} to ${esc(f.rows[f.rows.length - 1].at.slice(0, 10))}` : "none"}${f.notes ? ` · ${f.notes} with notes` : ""}${f.counted ? ` · ${f.counted} with a number` : ""}${f.bad ? ` · <b>${f.bad} lines couldn't be read</b> (skipped)` : ""}.</p></div>`).join("")}
         <div class="btns"><button class="btn primary" id="qelGo">Import ${qel.files.reduce((a, f) => a + f.rows.length, 0)} events</button><button class="btn" id="qelCancel">Cancel</button></div></div>` : ""}
       </details></div>
     <p class="note">Just a record of what happened. Nothing here is scored or judged. Tap an event to edit it.</p>`;
 }
-// Quick Event Logger CSV: no header; each line = "Mon D YYYY,h:mm AM,Dow[,count,"note",]". Count blank = 1.
+// Quick Event Logger CSV: no header; each line = "Mon D YYYY,h:mm AM,Dow[,number,"note",]". Number blank = none.
 let qel = null; // { files: [{ file, name, tags, rows: [{at, n, note}], bad, notes, counted }] }
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 function csvRows(text) { const rows = []; let row = [], cell = "", q = false;
@@ -681,8 +703,8 @@ function parseQel(text) {
     const d = (r[0] || "").trim().match(/^([A-Z][a-z]{2}) (\d{1,2}) (\d{4})$/), t = (r[1] || "").trim().match(/^(\d{1,2}):(\d{2}) ?([AP]M)$/i);
     if (!d || !t || !MONTHS[d[1]]) { out.bad++; continue; }
     let h = +t[1] % 12; if (/p/i.test(t[3])) h += 12;
-    const at = `${d[3]}-${pad(MONTHS[d[1]])}-${pad(+d[2])}T${pad(h)}:${t[2]}`, n = Math.round(Number(r[3])) || 1, note = (r[4] || "").trim();
-    if (n > 1) out.counted++; if (note) out.notes++;
+    const at = `${d[3]}-${pad(MONTHS[d[1]])}-${pad(+d[2])}T${pad(h)}:${t[2]}`, nv = (r[3] || "").trim(), n = nv !== "" && isFinite(+nv) ? +nv : undefined, note = (r[4] || "").trim();
+    if (n !== undefined) out.counted++; if (note) out.notes++;
     rows.push({ at, n, note });
   }
   rows.sort((a, b) => a.at.localeCompare(b.at)); return out;
@@ -691,11 +713,11 @@ function qelImport() {
   const have = new Set(state.events.map(e => e.at + "|" + e.text.toLowerCase())); let added = 0, skipped = 0;
   for (const f of qel.files) { const text = f.name.trim() || "Event", tags = parseTags(f.tags);
     for (const r of f.rows) { const k = r.at + "|" + text.toLowerCase(); if (have.has(k)) { skipped++; continue; }
-      const e = { id: uid(), at: r.at, text, tags: [...tags], src: "qel" }; /* kept small: thousands of these add up */ if (r.n > 1) e.n = r.n; if (r.note) e.note = r.note;
+      const e = { id: uid(), at: r.at, text, tags: [...tags], src: "qel" }; /* kept small: thousands of these add up */ if (r.n !== undefined) e.n = r.n; if (r.note) e.note = r.note;
       state.events.push(e); added++; } }
   qel = null; save(); return `Imported ${added} event${added === 1 ? "" : "s"}${skipped ? `, skipped ${skipped} already here` : ""}.`;
 }
-function logEvent(text, tags, at) { state.events.push({ id: uid(), at: at || nowLocal(), text: text.trim(), tags: tags || [], created: new Date().toISOString() }); save(); }
+function logEvent(text, tags, at, n) { const e = { id: uid(), at: at || nowLocal(), text: text.trim(), tags: tags || [], created: new Date().toISOString() }; if (n !== undefined && n !== "" && isFinite(+n)) e.n = +n; state.events.push(e); save(); }
 
 function renderBeh() {
   if (!window.Behaviors) { $("#v-beh").innerHTML = `<div class="card"><p class="note">Behaviors couldn't load. Reload the app.</p></div>`; return; }
@@ -812,7 +834,11 @@ document.addEventListener("click", ev => {
   if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat); render(); scrollTo(0, 0); return; }
   if (ds.evwhen) { evWhen = ds.evwhen; const t = $("#evText").value, g = $("#evTags").value; render(); $("#evText").value = t; $("#evTags").value = g; return; }
   if (ds.evaddtag) { const box = $("#evTags"), cur = parseTags(box.value); if (!cur.includes(ds.evaddtag)) cur.push(ds.evaddtag); box.value = cur.join(", "); el.setAttribute("aria-pressed", "true"); return; }
-  if (ds.evagain) { const e = state.events.find(x => x.id === ds.evagain); if (e) { logEvent(e.text, [...(e.tags || [])]); toast("Logged ✓"); render(); } return; }
+  if (ds.evsort) { evSort = ds.evsort; render(); return; }
+  if ("evalltypes" in ds) { evAllTypes = !evAllTypes; render(); return; }
+  if (ds.evlog !== undefined) { const t = evTypes()[+ds.evlog]; if (!t) return; const nb = document.querySelector(`[data-evnum="${ds.evlog}"]`);
+    logEvent(t.name, [...t.tags], null, nb ? nb.value.trim() : ""); toast(`Logged: ${t.name} ✓`); render(); return; }
+  if (ds.evren !== undefined) { const t = evTypes()[+ds.evren]; if (!t) return; evRename = t.name.toLowerCase(); render(); const b = $("#evRenameBox"); if (b) { b.focus(); b.select(); } return; }
   if (ds.evfilter !== undefined) { evTag = ds.evfilter || null; render(); return; }
   if ("evolder" in ds) { evDays += 60; $("#evList").innerHTML = evListHtml(); return; }
   if (ds.evedit) { evEdit = ds.evedit; confirmDel = false; $("#evList").innerHTML = evListHtml(); const b = $("#evEditText"); if (b) b.focus(); return; }
@@ -846,14 +872,16 @@ document.addEventListener("click", ev => {
   if (ds.sun) { const n = byId(ds.sun); n.today = !n.today; save(); render(); return; }
   if (ds.status) { const n = byId(editing); n.status = ds.status; n.doneAt = ds.status === "done" ? new Date().toISOString() : undefined; if (ds.status === "open") delete n.pri; normalizePri(); save(); render(); return; }
   if (ds.unlink) { state.links = state.links.filter(l => l.id !== ds.unlink); save(); render(); return; }
-  if ("cancel" in ds) { confirmDel = false; resolving = null; remEdit = null; remPanel = null; evEdit = null; render(); return; }
+  if ("cancel" in ds) { confirmDel = false; resolving = null; remEdit = null; remPanel = null; evEdit = null; evRename = null; render(); return; }
   if (el.id && el.id.startsWith("b-") && window.Behaviors && window.Behaviors.cloudClick(el.id)) return;
   switch (el.id) {
+    case "evRenameSave": { const v = $("#evRenameBox").value.trim(); if (!v) { toast("Give it a name"); break; } let k = 0;
+      state.events.forEach(e => { if (e.text.trim().toLowerCase() === evRename) { e.text = v; k++; } }); evRename = null; save(); toast(`Renamed ${k} event${k === 1 ? "" : "s"}`); render(); break; }
     case "qelGo": { const m = qelImport(); toast(m); render(); break; }
     case "qelCancel": qel = null; render(); break;
     case "evSave": { const e = state.events.find(x => x.id === evEdit); const v = $("#evEditText").value.trim(), at = $("#evEditAt").value;
       if (e && v) { e.text = v; if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at)) e.at = at.slice(0, 16); e.tags = parseTags($("#evEditTags").value); const n = $("#evEditNote").value.trim(); if (n) e.note = n; else delete e.note;
-        const c = Math.round(Number($("#evEditN").value)); if (c > 1 && c < 1000) e.n = c; else delete e.n; save(); toast("Saved"); }
+        const nv = $("#evEditN").value.trim(), c = Number(nv); if (nv !== "" && isFinite(c) && c >= 0) e.n = c; else delete e.n; save(); toast("Saved"); }
       evEdit = null; render(); break; }
     case "remEditSave": { const r = rById(reading ? reading.q[reading.i] : remEdit); const v = $("#remEditBox").value.trim();
       const c = $("#remEditCat"); if (r && c) { if (c.value === "none") delete r.cat; else r.cat = c.value; }
@@ -920,7 +948,7 @@ document.addEventListener("submit", ev => {
     const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; const cv = $("#newRemCat") && $("#newRemCat").value; if (cv && cv !== "none") nr.cat = cv; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
   if (ev.target.id === "addEv") { ev.preventDefault(); const v = $("#evText").value.trim(); if (!v) { toast("Write what happened first"); return; }
     const at = evWhen === "earlier" && $("#evAt") && $("#evAt").value ? $("#evAt").value.slice(0, 16) : nowLocal();
-    logEvent(v, parseTags($("#evTags").value), at); evWhen = "now"; toast("Logged ✓"); render(); const b = $("#evText"); if (b) b.focus(); return; }
+    logEvent(v, parseTags($("#evTags").value), at, $("#evNum").value.trim()); evWhen = "now"; toast("Logged ✓"); render(); const b = $("#evText"); if (b) b.focus(); return; }
   if (ev.target.id === "addCat") { ev.preventDefault(); const v = $("#newCat").value.trim(); if (!v) return;
     if (state.categories.some(c => c.name.toLowerCase() === v.toLowerCase())) return toast("You already have that category");
     const c = { id: uid(), name: v, created: new Date().toISOString() }; state.categories.push(c); remOpenCats = true; save(); toast(`Added ${v}`); render(); return; }

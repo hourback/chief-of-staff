@@ -25,8 +25,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
 ### 📝 Events 🧪 (preview)
-- A record of what happened, with the time and optional tags, a count and a note. **No points, no judgment.**
-- Log now or earlier; tap a tag to add it; "Again, right now" re-logs things you log often in one tap.
+- A record of what happened, with the time and optional tags, a **number** (amount, mg, how many) and a note. **No points, no judgment.**
+- Log now or earlier; tap a tag to add it.
+- **Log again**: every kind of event you've logged, sorted by Recent or A–Z. One tap logs it now (type a number first if you like); ✏️ renames it everywhere.
 - Search, filter by tag, tap an event to edit or delete it. Last 30 days shown, "Show older" for more.
 - **Import from Quick Event Logger**: choose its CSV exports, check the preview, then import. Running it twice adds nothing twice.
 

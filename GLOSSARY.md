@@ -106,7 +106,8 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 
 | Term | Meaning | Not to be confused with |
 |---|---|---|
-| **Event** | *(Proposed)* A record that something happened, at a time, with optional tags, count and note. Never scored. | Entry (Behaviors), Task |
+| **Event** | *(Proposed)* A record that something happened, at a time, with optional tags, number and note. Never scored. | Entry (Behaviors), Task |
+| **Number** (on an event) | *(Proposed)* Any amount you want to record with an event: how many, milligrams, minutes. Optional. | Points |
 | **Tag** | *(Proposed)* A short label on an event (e.g. #sleep) used to find and filter. | Category (reminders) |
 
 ## Data

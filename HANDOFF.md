@@ -70,7 +70,8 @@ affirmations, Beck Diet Solution tools.
   Tally's names so the old Tally app can still read a backup. Caveat until step 4: the old Tally app, if still
   used, uploads Behaviors-only backups.
 - Events tab (data v6): `events` = "this happened" records with local time `at` ("YYYY-MM-DDTHH:MM"), tags,
-  optional count `n` and note. No scoring. Quick-log ("Again, right now"), search, tag filter, edit/delete.
+  optional number `n` (amount, mg, how many) and note. No scoring. "Log again" = event types (events grouped by
+  name, sort Recent / A–Z) with one-tap log + optional number and rename-all; search, tag filter, edit/delete.
   Import from Quick Event Logger CSV (no header: "Mon D YYYY,h:mm AM,Dow[,count,"note",]"; event name from the
   file name), preview first, de-duplicated by time + name. ~180 bytes per imported event: if events grow past a few
   tens of thousands, move them to IndexedDB.
