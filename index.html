@@ -114,6 +114,13 @@ section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .rrow .acts{display:flex;gap:4px}
 .rrow .acts button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0;font-size:.9rem}
 .rrow .acts button[disabled]{opacity:.3}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:7;height:52px;max-width:60vw;padding:0 18px;border-radius:999px;border:0;background:var(--accent);color:#fff;font-weight:700;font-size:1rem;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.catrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.catrow:first-child{border-top:0}
+.catrow input[type=text]{width:100%;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px}
+.catrow .acts{display:flex;gap:4px}
+.catrow .acts button{min-width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 8px;font-size:.9rem}
+.rrow select,#addRem select{height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px;max-width:100%}
 .rrow textarea,.reader textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px;resize:vertical}
 .on-star{background:color-mix(in srgb,#e3a008 22%,var(--surface))!important}
 .reader{min-height:calc(100vh - 220px);display:flex;flex-direction:column;gap:14px}
@@ -169,6 +176,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
+<button class="fab" id="fab" hidden></button>
 <div id="toast" hidden></div>
 
 <script>
@@ -201,8 +209,14 @@ const rank = k => KINDS.indexOf(k);
 // To change the shape: bump DATA_V and add a MIGRATE step; old data is copied aside first.
 // v3: people:[{id,name,role,created}], agenda:[{id,person,text,kind:"next"|"standing",status:"open"|"resolved",created,resolvedOn?,resolution?}]
 // v4: reminders:[{id,text,status:"active"|"archived",star,rank,created,lastSeen?,snoozeUntil?,archivedOn?,notes:[{at,text}]}]
-const DATA_V = 4;
-const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }) };
+// v5: categories:[{id,name,created}], reminder.cat? (a category id; none = no category),
+//     settings:{pin: category id | null (shown as a floating button on every screen), showPin: true|false}.
+//     The old built-in "getting going" set (reminder.sit === "going") becomes an ordinary category, pinned.
+const DATA_V = 5;
+const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
+const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
+  4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
+    reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }) };
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -217,9 +231,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true } });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.settings = { pin: null, showPin: true, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -237,11 +251,15 @@ const STALE_DAYS = 14, ROTATE_MAX = 3, STEP = 5;
 const daysAgo = d => Math.floor((Date.parse(todayKey()) - Date.parse(d)) / 864e5);
 // Reading order: ⭐ always-show (by rank), then up to 3 "forgotten" reminders (not seen for 14+ days,
 // oldest first) so low-ranked ones still come around, then everything else by rank. Snoozed ones wait.
-// Situations: each reminder is "general" (default) or "going" (Getting going: short nudges for hard starts).
-const sitOf = r => r.sit === "going" ? "going" : "general";
-function readingQueue(sit = "general") {
+// Categories: user-made. A reminder has at most one (r.cat); a category that's gone counts as none.
+// cat filter: null = all reminders, "none" = reminders without a category, otherwise a category id.
+const cById = id => state.categories.find(c => c.id === id);
+const catOf = r => (r.cat && cById(r.cat)) ? r.cat : "none";
+const inCat = (r, cat) => cat == null || catOf(r) === cat;
+const pinned = () => state.settings.pin && cById(state.settings.pin);
+function readingQueue(cat = null) {
   const t = todayKey();
-  const live = activeRem().filter(r => sitOf(r) === sit && (!r.snoozeUntil || r.snoozeUntil <= t));
+  const live = activeRem().filter(r => inCat(r, cat) && (!r.snoozeUntil || r.snoozeUntil <= t));
   const star = live.filter(r => r.star);
   const rest = live.filter(r => !r.star);
   const stale = rest.filter(r => daysAgo((r.lastSeen || r.created).slice(0, 10)) >= STALE_DAYS)
@@ -297,7 +315,11 @@ function removeNode(id) {
 
 // ---------- UI ----------
 let tab = "today", open = new Set(), editing = null, confirmDel = false, person = null, addKind = "next", resolving = null;
-let reading = null, remEdit = null, remPanel = null, addSit = "general"; // reading = {q:[ids], i, until, sit}; remPanel = "edit" | "note" | "snooze"
+let remOpenCats = false;
+let reading = null, remEdit = null, remPanel = null, remFilter = null; // reading = {q:[ids], i, until, cat}; remPanel = "edit" | "note" | "snooze"; remFilter = null | "none" | category id
+const catLabel = id => id === "none" ? "No category" : (cById(id) || {}).name || "";
+const catOptions = sel => `<option value="none"${sel === "none" ? " selected" : ""}>No category</option>` + state.categories.map(c => `<option value="${c.id}"${sel === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+function startReading(cat, mins = 0) { reading = { q: readingQueue(cat), i: 0, until: mins ? Date.now() + mins * 60000 : null, cat }; remPanel = null; }
 try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
 const saveUi = () => { try { localStorage.setItem(KEY + "-ui", JSON.stringify({ tab, open: [...open] })); } catch (e) {} };
 function toast(m) { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
@@ -405,30 +427,43 @@ const fmtAt = iso => { const d = new Date(iso); return d.toLocaleDateString(unde
 const notesHtml = r => (r.notes || []).map(n => `<div class="rnote"><b>${esc(fmtAt(n.at))}</b> ${esc(n.text)}</div>`).join("");
 function renderRem() {
   if (reading) return renderReader();
-  const list = activeRem(), t = todayKey();
+  if (remFilter && remFilter !== "none" && !cById(remFilter)) remFilter = null;
+  const all = activeRem(), list = all.filter(r => inCat(r, remFilter)), t = todayKey();
   const arch = state.reminders.filter(r => r.status === "archived").sort((a, b) => (b.archivedOn || "").localeCompare(a.archivedOn || ""));
   const row = (r, i) => `<div class="rrow">
-      ${remEdit === r.id ? `<div class="field"><textarea id="remEditBox" aria-label="Edit reminder">${esc(r.text)}</textarea><div class="btns"><button class="btn sm primary" id="remEditSave">Save</button><button class="btn sm" data-cancel>Cancel</button></div></div>`
-        : `<button class="rtext" data-remedit="${r.id}" title="Tap to edit">${esc(r.text)}${r.snoozeUntil && r.snoozeUntil > t ? ` <span class="chip">💤 until ${r.snoozeUntil.slice(5)}</span>` : ""}${(r.notes || []).length ? ` <span class="chip">💬 ${r.notes.length}</span>` : ""}${sitOf(r) === "going" ? ` <span class="chip">🚀 getting going</span>` : ""}</button>`}
-      <div class="acts"><button data-remtop="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Move to top" title="Move to top">⤒</button><button class="${r.star ? "on-star" : ""}" data-remstar="${r.id}" aria-pressed="${!!r.star}" aria-label="Always show" title="Always show">⭐</button><button data-remarch="${r.id}" aria-label="Done with it (archive)" title="Done with it">📦</button><button class="${sitOf(r) === "going" ? "on-star" : ""}" data-remsit="${r.id}" aria-pressed="${sitOf(r) === "going"}" aria-label="Getting going reminder" title="Getting going">🚀</button></div></div>`;
-  const nGo = readingQueue("going").length;
+      ${remEdit === r.id ? `<div class="field"><textarea id="remEditBox" aria-label="Edit reminder">${esc(r.text)}</textarea><label class="label">Category <select id="remEditCat" aria-label="Category">${catOptions(catOf(r))}</select></label><div class="btns"><button class="btn sm primary" id="remEditSave">Save</button><button class="btn sm" data-cancel>Cancel</button></div></div>`
+        : `<button class="rtext" data-remedit="${r.id}" title="Tap to edit">${esc(r.text)}${r.snoozeUntil && r.snoozeUntil > t ? ` <span class="chip">💤 until ${r.snoozeUntil.slice(5)}</span>` : ""}${(r.notes || []).length ? ` <span class="chip">💬 ${r.notes.length}</span>` : ""}${remFilter == null && catOf(r) !== "none" ? ` <span class="chip">${esc(catLabel(catOf(r)))}</span>` : ""}</button>`}
+      <div class="acts"><button data-remtop="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Move to top" title="Move to top">⤒</button><button class="${r.star ? "on-star" : ""}" data-remstar="${r.id}" aria-pressed="${!!r.star}" aria-label="Always show" title="Always show">⭐</button><button data-remarch="${r.id}" aria-label="Done with it (archive)" title="Done with it">📦</button></div></div>`;
+  const pin = pinned(), nPin = pin ? readingQueue(pin.id).length : 0;
+  const nNone = all.filter(r => catOf(r) === "none").length;
+  const chips = [[null, `All (${all.length})`], ...state.categories.map(c => [c.id, `${c.name} (${all.filter(r => catOf(r) === c.id).length})`]), ...(nNone && state.categories.length ? [["none", `No category (${nNone})`]] : [])];
+  const nRead = readingQueue(remFilter).length;
+  const catRow = c => `<div class="catrow"><input type="text" value="${esc(c.name)}" data-catname="${c.id}" aria-label="Category name">
+      <div class="acts">${confirmDel === "c:" + c.id ? `<button class="danger" data-catdelyes="${c.id}">Delete</button><button data-cancel>Keep</button>`
+        : `<button class="${state.settings.pin === c.id ? "on-star" : ""}" data-catpin="${c.id}" aria-pressed="${state.settings.pin === c.id}" aria-label="Pin as quick button" title="Pin as quick button">📌</button><button data-catdel="${c.id}" aria-label="Delete category" title="Delete category">🗑</button>`}</div></div>`;
   $("#v-rem").innerHTML = `
-    <div class="card"><h2>Hard time getting started?</h2>
-      ${nGo ? `<button class="btn primary next" data-going style="height:64px;font-size:1.15rem">🚀 Get me going</button><p class="note">${nGo} getting-going reminder${nGo === 1 ? "" : "s"}, one at a time. Read one, do the one small thing, come back if you need another.</p>`
-        : `<p class="note">Add a few short reminders below with <b>Getting going</b> picked (or tap 🚀 on one you have). Then a big "Get me going" button shows up here.</p>`}</div>
-    <div class="card"><h2>Reading time</h2><p class="note">${readingQueue().length} to read. ⭐ ones first, then a few you haven't seen in a while, then the rest by rank.</p>
+    ${pin ? `<div class="card"><h2>Quick button</h2>
+      ${nPin ? `<button class="btn primary next" data-readcat="${pin.id}" style="height:64px;font-size:1.15rem">${esc(pin.name)}</button><p class="note">${nPin} reminder${nPin === 1 ? "" : "s"}, one at a time.${state.settings.showPin ? " This button also floats on every screen." : ""}</p>`
+        : `<p class="note">Your pinned category <b>${esc(pin.name)}</b> has no reminders to read yet. Add some below and its button shows up here${state.settings.showPin ? " and on every screen" : ""}.</p>`}</div>` : ""}
+    <div class="seg" role="group" aria-label="Show category" style="margin:0 0 12px">${chips.map(([id, l]) => `<button type="button" data-remfilter="${id ?? ""}" aria-pressed="${remFilter === id}">${esc(l)}</button>`).join("")}</div>
+    <div class="card"><h2>Reading time${remFilter ? `: ${esc(catLabel(remFilter))}` : ""}</h2><p class="note">${nRead} to read. ⭐ ones first, then a few you haven't seen in a while, then the rest by rank.</p>
       <div class="btns"><button class="btn primary" data-read="0">▶ Start reading</button><button class="btn" data-read="5">5 minutes</button><button class="btn" data-read="10">10 minutes</button></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>All reminders</h2><span class="label">${list.length} active</span></div>
-      <form class="field" id="addRem" style="gap:8px"><div class="seg" role="group" aria-label="Situation" style="align-self:flex-start"><button type="button" data-addsit="general" aria-pressed="${addSit === "general"}">General</button><button type="button" data-addsit="going" aria-pressed="${addSit === "going"}">🚀 Getting going</button></div><textarea id="newRem" placeholder="New reminder" aria-label="New reminder" style="min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px"></textarea><div class="btns"><button class="btn" type="submit">Add</button></div></form>
-      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">No reminders yet. Add the ones you want to read often.</div>`}
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${remFilter ? esc(catLabel(remFilter)) : "All reminders"}</h2><span class="label">${list.length} active</span></div>
+      <form class="field" id="addRem" style="gap:8px"><textarea id="newRem" placeholder="New reminder" aria-label="New reminder" style="min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 10px"></textarea><div class="btns"><select id="newRemCat" aria-label="Category for the new reminder">${catOptions(remFilter && remFilter !== "none" ? remFilter : "none")}</select><button class="btn" type="submit">Add</button></div></form>
+      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">${remFilter ? "Nothing in this category yet." : "No reminders yet. Add the ones you want to read often."}</div>`}
       ${arch.length ? `<details><summary>Archived (${arch.length})</summary><div>${arch.map(r => `<div class="rrow"><div class="rtext" style="color:var(--muted)">${esc(r.text)}</div><div class="acts"><button data-remrestore="${r.id}" aria-label="Restore" title="Restore">↺</button></div></div>`).join("")}</div></details>` : ""}</div>
-    <p class="note">Order = importance. Tap a reminder's text to edit it.</p>`;
+    <div class="card"><details${remOpenCats ? " open" : ""} id="catBox"><summary><b>Categories</b> (${state.categories.length})</summary>
+      <p class="note">Make your own. Tap a name to rename it. 📌 pins one as a quick button.</p>
+      <div>${state.categories.map(catRow).join("") || `<div class="empty">No categories yet.</div>`}</div>
+      <form class="field" id="addCat" style="gap:8px;margin-top:8px"><input id="newCat" type="text" placeholder="New category, e.g. 🌙 Bedtime" aria-label="New category" style="height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px"><div class="btns"><button class="btn" type="submit">Add category</button></div></form>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="showPin" ${state.settings.showPin ? "checked" : ""}> Show the pinned button on every screen</label></details></div>
+    <p class="note">Order = importance. Tap a reminder's text to edit it or change its category.</p>`;
 }
 function renderReader() {
   const q = reading.q, timeUp = reading.until && Date.now() > reading.until;
   while (reading.i < q.length && !(rById(q[reading.i]) && rById(q[reading.i]).status === "active")) reading.i++;
   if (reading.i >= q.length || timeUp) {
-    $("#v-rem").innerHTML = `<div class="card reader" style="justify-content:center;text-align:center"><div class="big">${timeUp && reading.i < q.length ? "Time's up ⏰" : reading.sit === "going" ? "Now do that one small thing. You've got this 💪" : "All read for today 🎉"}</div>
+    $("#v-rem").innerHTML = `<div class="card reader" style="justify-content:center;text-align:center"><div class="big">${timeUp && reading.i < q.length ? "Time's up ⏰" : reading.cat === "going" ? "Now do that one small thing. You've got this 💪" : reading.cat ? "That's all of them 🎉" : "All read for today 🎉"}</div>
       <p class="note">${Math.min(reading.i, q.length)} reminder${reading.i === 1 ? "" : "s"} read.</p>
       <div class="btns" style="justify-content:center">${timeUp && reading.i < q.length ? `<button class="btn" data-more>Keep going</button>` : ""}<button class="btn primary" data-stopread>Back to reminders</button></div></div>`;
     return;
@@ -437,7 +472,7 @@ function renderReader() {
   if (r.lastSeen !== todayKey()) { r.lastSeen = todayKey(); save(); }
   const left = reading.until ? Math.max(0, Math.ceil((reading.until - Date.now()) / 60000)) : null;
   $("#v-rem").innerHTML = `<div class="card reader">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${reading.sit === "going" ? "🚀 " : ""}${reading.i + 1} of ${q.length}${r.star ? " · ⭐" : ""}${left !== null ? ` · ${left} min left` : ""}</span><button class="btn sm" data-stopread>Stop</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${reading.cat ? esc(catLabel(reading.cat)) + " · " : ""}${reading.i + 1} of ${q.length}${r.star ? " · ⭐" : ""}${left !== null ? ` · ${left} min left` : ""}</span><button class="btn sm" data-stopread>Stop</button></div>
       ${remPanel === "edit" ? `<textarea id="remEditBox" aria-label="Edit reminder" style="min-height:140px">${esc(r.text)}</textarea><div class="btns"><button class="btn sm primary" id="remEditSave">Save</button><button class="btn sm" data-cancel>Cancel</button></div>`
         : `<div class="big">${esc(r.text)}</div>`}
       ${notesHtml(r)}
@@ -463,7 +498,7 @@ function renderBeh() {
 }
 
 function renderData() {
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders`;
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links. Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export JSON backup</button></div></div>
@@ -511,7 +546,13 @@ function render() {
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
   ["today", "beh", "projects", "people", "rem", "tree", "data"].forEach(v => $("#v-" + v).hidden = v !== tab);
   if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else renderData();
-  renderSheet();
+  renderSheet(); renderFab();
+}
+// The pinned category floats on every screen (unless turned off in Reminders › Categories).
+function renderFab() {
+  const pin = pinned(), f = $("#fab");
+  const show = pin && state.settings.showPin && !(tab === "rem" && reading) && readingQueue(pin.id).length > 0;
+  f.hidden = !show; if (show) { f.textContent = pin.name; f.setAttribute("aria-label", "Read " + pin.name); f.dataset.readcat = pin.id; }
 }
 
 function promptAdd(kind, parentId) {
@@ -533,10 +574,13 @@ document.addEventListener("click", ev => {
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
   if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
-  if ("going" in ds) { reading = { q: readingQueue("going"), i: 0, until: null, sit: "going" }; remPanel = null; render(); scrollTo(0, 0); return; }
-  if (ds.addsit) { addSit = ds.addsit; render(); const b = $("#newRem"); if (b) b.focus(); return; }
-  if (ds.remsit) { const r = rById(ds.remsit); if (sitOf(r) === "going") delete r.sit; else r.sit = "going"; save(); toast(r.sit ? "🚀 Now a getting-going reminder" : "Back to general"); render(); return; }
-  if (ds.read !== undefined) { reading = { q: readingQueue(), i: 0, until: +ds.read ? Date.now() + ds.read * 60000 : null }; remPanel = null; render(); scrollTo(0, 0); return; }
+  if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat); render(); scrollTo(0, 0); return; }
+  if (ds.remfilter !== undefined) { remFilter = ds.remfilter || null; remEdit = null; render(); return; }
+  if (ds.read !== undefined) { startReading(remFilter, +ds.read); render(); scrollTo(0, 0); return; }
+  if (ds.catpin) { state.settings.pin = state.settings.pin === ds.catpin ? null : ds.catpin; save(); remOpenCats = true; toast(state.settings.pin ? "📌 Pinned as your quick button" : "Unpinned"); render(); return; }
+  if (ds.catdel) { confirmDel = "c:" + ds.catdel; remOpenCats = true; render(); return; }
+  if (ds.catdelyes) { const id = ds.catdelyes; state.categories = state.categories.filter(c => c.id !== id); state.reminders.forEach(r => { if (r.cat === id) delete r.cat; });
+    if (state.settings.pin === id) state.settings.pin = null; if (remFilter === id) remFilter = null; confirmDel = false; remOpenCats = true; save(); toast("Category deleted. Its reminders are kept, with no category."); render(); return; }
   if ("next" in ds) { reading.i++; remPanel = null; render(); scrollTo(0, 0); return; }
   if ("more" in ds) { reading.until = null; render(); return; }
   if ("stopread" in ds) { reading = null; remPanel = null; render(); return; }
@@ -562,7 +606,8 @@ document.addEventListener("click", ev => {
   if ("cancel" in ds) { confirmDel = false; resolving = null; remEdit = null; remPanel = null; render(); return; }
   switch (el.id) {
     case "remEditSave": { const r = rById(reading ? reading.q[reading.i] : remEdit); const v = $("#remEditBox").value.trim();
-      if (r && v) { r.text = v; save(); toast("Saved"); } remEdit = null; remPanel = null; render(); break; }
+      const c = $("#remEditCat"); if (r && c) { if (c.value === "none") delete r.cat; else r.cat = c.value; }
+      if (r && v) { r.text = v; save(); toast("Saved"); } else if (r && c) save(); remEdit = null; remPanel = null; render(); break; }
     case "remNoteSave": { const r = rById(reading.q[reading.i]); const v = $("#remNoteBox").value.trim();
       if (r && v) { (r.notes = r.notes || []).push({ at: new Date().toISOString(), text: v }); save(); toast("Note added"); } remPanel = null; render(); break; }
     case "resSave": { const a = state.agenda.find(x => x.id === resolving); if (!a) break;
@@ -587,7 +632,8 @@ document.addEventListener("click", ev => {
         for (const l of j.links) if (l && l.id && !state.links.some(x => x.id === l.id)) state.links.push(l);
         for (const x of j.people || []) if (x && x.id && !pById(x.id)) { state.people.push(x); added++; }
         for (const a of j.agenda || []) if (a && a.id && !state.agenda.some(y => y.id === a.id)) { state.agenda.push(a); added++; }
-        for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { state.reminders.push(r); added++; }
+        for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
+        for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
         normalizeRank();
         normalizePri(); save(); toast(`Imported ${added} item${added === 1 ? "" : "s"}`); render();
       } catch (e) { toast(e.message.startsWith("Unexpected") ? "That JSON couldn't be read." : e.message); } break;
@@ -597,6 +643,8 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", ev => {
   const el = ev.target;
+  if (el.dataset && el.dataset.catname) { const c = cById(el.dataset.catname), v = el.value.trim(); if (!c) return; if (v) { c.name = v; save(); toast("Renamed"); remOpenCats = true; render(); } else el.value = c.name; return; }
+  if (el.id === "showPin") { state.settings.showPin = el.checked; save(); toast(el.checked ? "Quick button shows on every screen" : "Quick button hidden (still here in Reminders)"); remOpenCats = true; render(); return; }
   if (el.id === "p-name" || el.id === "p-role") { const p = pById(person); if (!p) return;
     const v = el.value.trim(); if (el.id === "p-name") { if (v) p.name = v; else el.value = p.name; } else p.role = v; save(); return; }
   const n = editing && byId(editing); if (!n) return;
@@ -613,7 +661,10 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("submit", ev => {
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
-    const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; if (addSit === "going") nr.sit = "going"; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
+    const nr = { id: uid(), text: v, status: "active", star: false, created: new Date().toISOString(), notes: [] }; const cv = $("#newRemCat") && $("#newRemCat").value; if (cv && cv !== "none") nr.cat = cv; state.reminders.push(nr); normalizeRank(); save(); toast("Added to the bottom"); render(); return; }
+  if (ev.target.id === "addCat") { ev.preventDefault(); const v = $("#newCat").value.trim(); if (!v) return;
+    if (state.categories.some(c => c.name.toLowerCase() === v.toLowerCase())) return toast("You already have that category");
+    const c = { id: uid(), name: v, created: new Date().toISOString() }; state.categories.push(c); remOpenCats = true; save(); toast(`Added ${v}`); render(); return; }
   if (ev.target.id === "addPerson") { ev.preventDefault(); const v = $("#newPerson").value.trim(); if (!v) return;
     const p = { id: uid(), name: v, role: "", created: new Date().toISOString() }; state.people.push(p); save(); person = p.id; render(); toast(`Added ${v}`); return; }
   if (ev.target.id === "addItem") { ev.preventDefault(); const v = $("#newItem").value.trim(); if (!v) return;
@@ -623,6 +674,7 @@ document.addEventListener("submit", ev => {
   addNode("project", v, null); toast("Added to the bottom. Tap ⤒ to make it #1."); render();
   const box = $("#newProject"); if (box) box.focus();
 });
+document.addEventListener("toggle", ev => { if (ev.target.id === "catBox") remOpenCats = ev.target.open; }, true);
 document.addEventListener("keydown", ev => {
   if (reading && !remPanel && ev.key === "ArrowRight" && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { reading.i++; render(); return; } if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();
