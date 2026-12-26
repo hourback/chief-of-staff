@@ -86,6 +86,7 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Didn't do** | An explicit tap saying a keystone was not done. Nothing is ever assumed or filled in for you. (Planned.) | Blank |
 | **Streak** | Days in a row you did a Build behavior. | Clean days |
 | **Clean days** | Days in a row with no slips of an Avoid behavior. | Streak |
+| **Focus** | A chosen set of behaviors that, for a while, are the only ones that count toward points, averages and charts. The others can still be logged but score nothing. No end date until you end it. Focus days keep their scores afterwards. (Chosen by the owner over "sprint", which implies a fixed length.) | Archive |
 
 ## Data
 
