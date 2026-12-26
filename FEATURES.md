@@ -24,6 +24,13 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🎯 **Focus**: pick a few behaviors; until you end it, only they count toward points and averages.
 - 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
+### 📝 Events 🧪 (preview)
+- A record of what happened, with the time and optional tags, a **number** (amount, mg, how many) and a note. **No points, no judgment.**
+- Log now or earlier; tap a tag to add it.
+- **Log again**: every kind of event you've logged, sorted by Recent or A–Z. One tap logs it now (type a number first if you like); ✏️ renames it everywhere.
+- Search, filter by tag, tap an event to edit or delete it. Last 30 days shown, "Show older" for more.
+- **Import from Quick Event Logger**: choose its CSV exports, check the preview, then import. Running it twice adds nothing twice.
+
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
 - ⤒ move to top · ↑ / ↓ nudge · ✓ done (Done list, reopen) · tap a name to file it in the Life map.
