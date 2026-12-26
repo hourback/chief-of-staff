@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v5`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v6`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
@@ -53,6 +53,10 @@ affirmations, Beck Diet Solution tools.
 - Reminders tab: list for managing (full text, ⤒ top, ⭐ always show, 📦 archive, tap to edit) and
   reading mode (one card, Next, optional 5/10-minute limit; ⭐, ↑/↓ 5 places, 💤 snooze 1d/1w/1m,
   📦 done with it, ✏️ edit, 💬 timestamped notes).
+- Behaviors tab (Dec 2026, step 2 of moving Tally Ledger in): an iframe of `/tally-ledger/` on the same
+  origin, so it uses the same localStorage (`tally-ledger-v1`) and cloud backup; nothing is copied.
+  Next: rebuild the Behaviors screens natively here (same storage key), then point the old Tally URL here.
+  Data moved from the tab bar to the "⚙ Data" header button.
 - Situations: `sit` is absent (General) or "going" (Getting going). A big "🚀 Get me going" button
   reads only Getting-going reminders; regular reading reads General ones. More situations later.
 
