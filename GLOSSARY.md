@@ -55,6 +55,19 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 
 ## Status
 
+**Projects** (owner approved, Dec 2026; not on screen yet: see decision record #21):
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Active** | You're working on it now. Shown on the Projects list in priority order; feeds Today and "do this next". | Open |
+| **Inactive** | On hold for later. Shown in a quieter list; its tasks **pause** (hidden from Today and suggestions, unchanged, back when the project is Active again). A task with any Active project never pauses. | Dropped |
+| **Done** | Finished. Kept for the record (and your wins). | |
+| **Dropped** | Decided not to do it. Kept, never deleted. Replaces "Archived" for projects. | Inactive, Deleted |
+
+Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not projects.
+
+**Other items** (tasks, goals, …) for now:
+
 | Term | Meaning |
 |---|---|
 | **Open** | Not finished yet. |
