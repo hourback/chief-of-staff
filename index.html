@@ -307,6 +307,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view about" id="v-about" hidden></section>
   <section class="view" id="v-read" hidden></section>
   <section class="view" id="v-plans" hidden></section>
+  <section class="view" id="v-inbox" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -638,6 +639,85 @@ function renderPlans() {
     ${state.plans.length > 5 ? `<div class="evform"><input type="search" id="planSearch" placeholder="Find a plan" aria-label="Find a plan" value="${esc(planQuery)}"></div>` : ""}
     <div id="planList">${list.length ? list.map(x => `<div class="prow2"><button class="t" data-planopen="${x.id}">${esc(x.title)}</button></div>`).join("") : `<div class="empty">${state.plans.length ? "No plan matches." : "No plans yet. Add one for a situation that often throws you."}</div>`}</div></div>`;
 }
+// ---------- assistant inbox (INBOX.md) ----------
+// An outside helper (an AI assistant, a script) can leave proposed changes in the cloud inbox. Nothing is applied
+// until the person reviews it here and taps Apply. A safety copy is kept first, and nothing here deletes anything.
+const INBOX_SPEC = 1;
+let inboxItems = [], inboxPick = {}, inboxLoaded = 0, inboxErr = "";
+async function loadInbox(force) {
+  const B = window.Behaviors; if (!B || !B.signedIn || !B.signedIn()) return;
+  if (!force && Date.now() - inboxLoaded < 60000) return; inboxLoaded = Date.now();
+  try { const rows = await B.inboxPending(); if (!rows) return; const done = new Set(state.settings.inboxDone || []);
+    inboxItems = rows.filter(r => !done.has(r.id)); inboxErr = ""; } catch (e) { inboxErr = e.message || "Couldn't check the inbox."; }
+  if (tab === "today" || tab === "inbox") render();
+}
+function inboxCard() {
+  if (!inboxItems.length) return "";
+  return `<div class="card mr"><h2>📥 Inbox</h2><p class="note">${inboxItems.length} suggested change${inboxItems.length === 1 ? "" : "s"} waiting for you. Nothing changes until you say so.</p><button class="btn primary" data-tab="inbox">Review</button></div>`;
+}
+const OP_KINDS = { add_project: "project", add_task: "task" };
+const okDate = d => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
+// Checks an entry against the contract. Returns a reason it can't be used, or "" when it's fine.
+function opProblem(r) {
+  const o = r.op || {};
+  if ((r.spec || 1) > INBOX_SPEC) return "It needs a newer version of the app.";
+  if (!OP_KINDS[o.type]) return "This app doesn't know that kind of change.";
+  if (!o.title || typeof o.title !== "string") return "It has no name.";
+  if (!okDate(o.due)) return "Its due date isn't a date.";
+  if (o.tasks && (!Array.isArray(o.tasks) || o.tasks.some(t => !t || !t.title || !okDate(t.due)))) return "One of its tasks is incomplete.";
+  if (o.under && o.under.new && (!["sphere", "area", "goal"].includes(o.under.new.kind) || !o.under.new.title)) return "Its suggested place is incomplete.";
+  return "";
+}
+// Where the new item could go: the suggestion first, then "not filed", then every place a item of that kind can live.
+function placeOptions(r) {
+  const o = r.op, kind = OP_KINDS[o.type], opts = [];
+  if (o.under && o.under.id && byId(o.under.id)) opts.push(["id:" + o.under.id, "Suggested: " + byId(o.under.id).title]);
+  if (o.under && o.under.new) opts.push(["new", `Suggested: a new ${KIND_NAME[o.under.new.kind].toLowerCase()}, "${o.under.new.title}"`]);
+  opts.push(["none", "Not filed yet (file it yourself later)"]);
+  state.nodes.filter(n => n.status !== "archived" && rank(n.kind) < rank(kind) && !(o.under && o.under.id === n.id))
+    .sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title)).forEach(n => opts.push(["id:" + n.id, `${KIND_NAME[n.kind]}: ${n.title}`]));
+  return opts;
+}
+function renderInbox() {
+  const B = window.Behaviors;
+  if (!B || !B.signedIn || !B.signedIn()) { $("#v-inbox").innerHTML = `<div class="card"><h2>📥 Inbox</h2><p class="note">The inbox uses your cloud backup sign-in. Sign in under ⚙ Data first.</p></div>`; return; }
+  $("#v-inbox").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>📥 Inbox</h2><button class="btn sm" id="inboxRefresh">↻ Check again</button></div>
+    <p class="note">Changes suggested by a helper you trust (for example an AI assistant). Read each one, choose where it goes, then Apply or Skip. A safety copy is kept before anything changes.</p>${inboxErr ? `<p class="note" style="color:var(--neg)">${esc(inboxErr)}</p>` : ""}</div>
+    ${inboxItems.length ? inboxItems.map(r => {
+      const bad = opProblem(r), o = r.op || {};
+      if (bad) return `<div class="card"><h3>${esc(o.title || "Unnamed change")}</h3><p class="note">Can't use this one: ${esc(bad)}</p><div class="btns"><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`;
+      const opts = placeOptions(r), pick = inboxPick[r.id] || opts[0][0];
+      return `<div class="card"><span class="label">${esc(r.source || "helper")} suggests · new ${OP_KINDS[o.type]}</span><h3 style="margin-top:4px">${esc(o.title)}</h3>
+        ${o.message ? `<p class="note">“${esc(o.message)}”</p>` : ""}
+        ${o.notes ? `<details><summary class="muted" style="cursor:pointer">Notes</summary><p class="note" style="white-space:pre-wrap">${esc(o.notes)}</p></details>` : ""}
+        ${o.due ? `<p class="note">Due ${esc(o.due)}</p>` : ""}
+        ${o.tasks && o.tasks.length ? `<p class="note"><b>${o.tasks.length} task${o.tasks.length === 1 ? "" : "s"}:</b></p><ul class="note" style="margin:0;padding-left:20px">${o.tasks.map(t => `<li>${esc(t.title)}${t.due ? ` <span class="muted">(due ${esc(t.due)})</span>` : ""}</li>`).join("")}</ul>` : ""}
+        <label class="label" style="display:block;margin-top:10px" for="inpick-${r.id}">Put it in</label>
+        <select id="inpick-${r.id}" data-inpick="${r.id}" style="width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === pick ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <div class="btns"><button class="btn primary" data-inapply="${r.id}">Apply</button><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`;
+    }).join("") : `<div class="card"><div class="empty">Nothing waiting. 🎉</div></div>`}`;
+}
+function applyOp(r) {
+  const o = r.op, kind = OP_KINDS[o.type], opts = placeOptions(r), pick = inboxPick[r.id] || opts[0][0];
+  try { localStorage.setItem(KEY + "-before-inbox", JSON.stringify(state)); } catch (e) {}
+  let parent = null;
+  if (pick === "new") { const nw = o.under.new; const p = nw.under && nw.under.id && byId(nw.under.id) ? nw.under.id : null;
+    const same = state.nodes.find(n => n.kind === nw.kind && n.title.toLowerCase() === nw.title.trim().toLowerCase() && (n.parent || null) === p && n.status !== "archived");
+    parent = same ? same.id : addNode(nw.kind, nw.title, p).id; }
+  else if (pick.startsWith("id:") && byId(pick.slice(3))) parent = pick.slice(3);
+  const n = addNode(kind, o.title, parent); n.notes = o.notes || ""; n.due = o.due || null; n.src = "inbox";
+  for (const t of o.tasks || []) { const c = addNode("task", t.title, n.id); c.notes = t.notes || ""; c.due = t.due || null; c.src = "inbox"; }
+  if (parent) open.add(parent); saveUi();
+  return n;
+}
+async function decideInbox(id, status) {
+  const r = inboxItems.find(x => x.id == id); if (!r) return;
+  let made = null; if (status === "applied") made = applyOp(r);
+  state.settings.inboxDone = [...(state.settings.inboxDone || []), r.id].slice(-200); save(); // never applied twice, even offline
+  inboxItems = inboxItems.filter(x => x !== r); delete inboxPick[r.id];
+  toast(made ? `Added "${made.title}" ✓` : "Skipped"); render();
+  try { await window.Behaviors.inboxMark(r.id, status); } catch (e) { /* the phone already remembers; the cloud catches up next time */ }
+}
 function hello() {
   const d = new Date(), h = d.getHours();
   const part = h < 5 ? "Still up?" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -654,7 +734,7 @@ function renderToday() {
       <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
       <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
       <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
-  $("#v-today").innerHTML = hello() + morningCard() + quoteCard() + jumpCard() + `
+  $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
     <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
@@ -684,6 +764,7 @@ function renderAbout() {
       <li><a href="${doc("FEATURES.md")}" target="_blank" rel="noopener">Every feature, and what's coming</a></li>
       <li><a href="${doc("GLOSSARY.md")}" target="_blank" rel="noopener">The words the app uses</a></li>
       <li><a href="${doc("HANDOFF.md")}" target="_blank" rel="noopener">How it's built (for developers)</a></li>
+      <li><a href="${doc("AI-STARTER.md")}" target="_blank" rel="noopener">Connect an AI assistant</a></li>
       <li><a href="${ABOUT.repo}" target="_blank" rel="noopener">Source code</a></li></ul></div>`;
 }
 
@@ -1039,8 +1120,8 @@ function renderSheet() {
 function render() {
   const navTab = tab === "rem" || tab === "plans" ? "read" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -1087,6 +1168,9 @@ document.addEventListener("click", ev => {
     if (planEditing === "new") { const n = { id: uid(), title, text, created: new Date().toISOString() }; state.plans.push(n); planOpen = n.id; }
     else { const x = state.plans.find(y => y.id === planEditing); if (x) { x.title = title; x.text = text; x.updated = new Date().toISOString(); } }
     planEditing = null; save(); toast("Plan saved"); render(); return; }
+  if (ds.inapply) { decideInbox(ds.inapply, "applied"); return; }
+  if (ds.inskip) { decideInbox(ds.inskip, "skipped"); return; }
+  if (el.id === "inboxRefresh") { loadInbox(true); toast("Checking…"); return; }
   if (el.id === "qNext") { quoteShift++; render(); return; }
   if (el.id === "qMine") { quotesOpen = !quotesOpen; render(); return; }
   if (ds.qhide) { state.settings.hiddenQuotes = [...new Set([...(state.settings.hiddenQuotes || []), ds.qhide])]; save(); toast("Hidden. You won't see that quote again."); render(); return; }
@@ -1192,6 +1276,7 @@ document.addEventListener("change", ev => {
       .then(files => { qel = { files }; render(); }).catch(() => toast("Couldn't read that file."));
     return; }
   if (el.dataset && el.dataset.catname) { const c = cById(el.dataset.catname), v = el.value.trim(); if (!c) return; if (v) { c.name = v; save(); toast("Renamed"); remOpenCats = true; render(); } else el.value = c.name; return; }
+  if (el.dataset && el.dataset.inpick) { inboxPick[el.dataset.inpick] = el.value; return; }
   if (el.id === "myQuotesOnly") { state.settings.myQuotesOnly = el.checked; quoteShift = 0; save(); render(); return; }
   if (el.id === "showPin") { state.settings.showPin = el.checked; save(); toast(el.checked ? "Quick button shows on every screen" : "Quick button hidden (still here in Reminders)"); remOpenCats = true; render(); return; }
   if (el.id === "p-name" || el.id === "p-role") { const p = pById(person); if (!p) return;
@@ -1240,7 +1325,8 @@ document.addEventListener("toggle", ev => { if (ev.target.id === "catBox") remOp
 document.addEventListener("keydown", ev => {
   if (reading && !remPanel && ev.key === "ArrowRight" && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { reading.i++; render(); return; } if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();
-document.addEventListener("visibilitychange", () => { if (!document.hidden && todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden) return; loadInbox(); if (todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
+setTimeout(() => loadInbox(true), 800);
 save(); mountBeh(); render();
 })();
 </script>

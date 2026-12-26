@@ -565,6 +565,17 @@ return {
   },
   cloudSubmit() { const email = document.getElementById("b-authEmail").value.trim(), pass = document.getElementById("b-authPass").value;
     cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); } return m; }); },
-  autoBackup: () => autoBackup()
+  autoBackup: () => autoBackup(),
+  // ---- assistant inbox (see INBOX.md): proposed changes waiting for the person's review ----
+  signedIn: () => !!cloud.session,
+  async inboxPending() {
+    if (!cloud.session || navigator.onLine === false) return null;
+    const t = await token();
+    return api("/rest/v1/inbox?select=id,created_at,source,spec,op&status=eq.pending&order=created_at.asc&limit=50", { headers: { Authorization: "Bearer " + t } });
+  },
+  async inboxMark(id, status) {
+    const t = await token();
+    await api("/rest/v1/inbox?id=eq." + encodeURIComponent(id), { method: "PATCH", headers: { Authorization: "Bearer " + t, Prefer: "return=minimal" }, body: JSON.stringify({ status, decided_at: new Date().toISOString() }) });
+  }
 };
 })();
