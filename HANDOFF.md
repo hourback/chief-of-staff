@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v6`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v7`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
@@ -38,6 +38,9 @@ affirmations, Beck Diet Solution tools.
   - `reminders.rank` (v4): order of ACTIVE reminders, 0 = most important (`normalizeRank()`).
     `readingQueue()`: ⭐ star first, then up to 3 not seen for 14+ days (rotation), then the rest by rank;
     snoozed ones wait until `snoozeUntil`. Reading a card sets `lastSeen`.
+  - `categories` (v5): user-made `[{id,name,created}]`; `reminders.cat` = a category id (absent = no category).
+    `settings.pin` = the category shown as a floating quick button on every screen; `settings.showPin` hides it.
+    v5 migration turned the old built-in `sit:"going"` set into an ordinary category (id `going`), pinned.
 - Deleting a node moves its children up to its parent and removes its links; nothing is orphaned.
 - Versioning: `DATA_V` + `MIGRATE` in `index.html`. To change the shape, bump `DATA_V` and add a step.
   Old data is copied to `chief-of-staff-v1-before-vN`; data from a newer version is never overwritten;
@@ -57,8 +60,9 @@ affirmations, Beck Diet Solution tools.
   origin, so it uses the same localStorage (`tally-ledger-v1`) and cloud backup; nothing is copied.
   Next: rebuild the Behaviors screens natively here (same storage key), then point the old Tally URL here.
   Data moved from the tab bar to the "⚙ Data" header button.
-- Situations: `sit` is absent (General) or "going" (Getting going). A big "🚀 Get me going" button
-  reads only Getting-going reminders; regular reading reads General ones. More situations later.
+- Reminder categories (v5, decision record: issue #15): filter chips (All / each category / No category);
+  reading reads the chosen chip; Categories box to add, rename, 📌 pin, delete (reminders are kept, uncategorized),
+  and a setting to hide the floating button. The pinned category's button (`#fab`) floats above the tab bar.
 
 ## Next 3 steps
 1. Owner reviews the MVP and names their spheres of life; adjust from real use.
