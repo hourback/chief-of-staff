@@ -19,7 +19,7 @@ affirmations, Beck Diet Solution tools.
 
 ## Run and deploy
 - Local: `python3 -m http.server 8000`, open http://localhost:8000/
-- **Bump `CACHE` in `sw.js`** (currently `cos-v10`) whenever a cached file changes.
+- **Bump `CACHE` in `sw.js`** (currently `cos-v11`) whenever a cached file changes.
 - No CI. Test by hand or with Playwright (phone viewport; accept the `prompt()` dialogs used for "add").
 
 ## Data (the owner's data is real once in use: preserve it)
@@ -69,6 +69,11 @@ affirmations, Beck Diet Solution tools.
   `behaviors.js`; its payload is the same whole-app object, and restore merges both parts. Behaviors' fields keep
   Tally's names so the old Tally app can still read a backup. Caveat until step 4: the old Tally app, if still
   used, uploads Behaviors-only backups.
+- Events tab (data v6): `events` = "this happened" records with local time `at` ("YYYY-MM-DDTHH:MM"), tags,
+  optional count `n` and note. No scoring. Quick-log ("Again, right now"), search, tag filter, edit/delete.
+  Import from Quick Event Logger CSV (no header: "Mon D YYYY,h:mm AM,Dow[,count,"note",]"; event name from the
+  file name), preview first, de-duplicated by time + name. ~180 bytes per imported event: if events grow past a few
+  tens of thousands, move them to IndexedDB.
 - ⚙ Data shows "Storage used": the localStorage total for the whole website (chars × 2 bytes) against ~5 MB.
   Attachments (videos/links/PDFs on reminders) are planned; files would move to IndexedDB (see the decision record).
   Next (step 4): point the old Tally URL here, then archive the tally-ledger repo (keep Pages for the redirect).

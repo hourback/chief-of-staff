@@ -102,6 +102,13 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | **Clean days** | Days in a row with no slips of an Avoid behavior. | Streak |
 | **Focus** | A chosen set of behaviors that, for a while, are the only ones that count toward points, averages and charts. The others can still be logged but score nothing. No end date until you end it. Focus days keep their scores afterwards. (Chosen by the owner over "sprint", which implies a fixed length.) | Archive |
 
+## Events
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Event** | *(Proposed)* A record that something happened, at a time, with optional tags, count and note. Never scored. | Entry (Behaviors), Task |
+| **Tag** | *(Proposed)* A short label on an event (e.g. #sleep) used to find and filter. | Category (reminders) |
+
 ## Data
 
 | Term | Meaning |
