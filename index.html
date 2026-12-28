@@ -835,6 +835,9 @@ function renderProjects() {
     <p class="note">The order is the priority: the top project gets your attention first. Tap ⤒ to move a project to the top. Tap a name to file it in your Life map.</p>`;
 }
 
+// A loose item already linked to a place it could live in: offer to make that its home in one tap.
+const fileHint = n => { const l = state.links.find(l => l.from === n.id && (l.type === "part_of" || l.type === "serves") && canParent(n, byId(l.to)));
+  return l ? `<li style="list-style:none"><button class="btn sm" data-fileunder="${n.id}" data-to="${l.to}" style="margin:2px 0 8px 28px">File under ${esc(pathOf(byId(l.to)))}</button></li>` : ""; };
 function renderTree() {
   const spheres = state.nodes.filter(n => n.kind === "sphere" && n.status !== "archived").sort(order);
   const loose = state.nodes.filter(n => n.kind !== "sphere" && !byId(n.parent) && n.status !== "archived").sort(order);
@@ -853,7 +856,7 @@ function renderTree() {
       ${spheres.length ? `<ul class="tree">${spheres.map(item).join("")}</ul>` : `<p class="note">Start with your <b>spheres of life</b>: the big parts of life everything else hangs from. Tap a suggestion or add your own.</p>`}
       ${spheres.length < 10 && starters.length ? `<div class="starter">${starters.map(s => `<button data-starter="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div>` : ""}
       <div class="btns"><button class="btn sm" data-addto="" data-kind="sphere">+ New sphere</button></div></div>
-    ${loose.length ? `<div class="card"><h3>Not filed yet</h3><ul class="tree">${loose.map(item).join("")}</ul><p class="note">Open one and pick where it belongs.</p></div>` : ""}
+    ${loose.length ? `<div class="card"><h3>Not filed yet</h3><ul class="tree">${loose.map(n => item(n) + fileHint(n)).join("")}</ul><p class="note">Open one and pick where it belongs.</p></div>` : ""}
     <p class="note">Sphere › Area › Goal › Project › Task. Each item lives in one place in the map, and can also be linked to goals or projects anywhere else.</p>`;
 }
 
@@ -1175,7 +1178,7 @@ function renderSheet() {
     ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
     <div class="row2">
       <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Lives in"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}</select></div>
     </div>
     <p class="note">${KIND_HINT[n.kind]}</p>
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
@@ -1251,6 +1254,7 @@ document.addEventListener("click", ev => {
   if (ds.qactx) { qa.ctx = qa.ctx.includes(ds.qactx) ? qa.ctx.filter(x => x !== ds.qactx) : [...qa.ctx, ds.qactx]; el.setAttribute("aria-pressed", qa.ctx.includes(ds.qactx)); return; }
   if (ds.nctx) { const n = byId(editing); if (n) { const c = n.ctx || []; n.ctx = c.includes(ds.nctx) ? c.filter(x => x !== ds.nctx) : [...c, ds.nctx]; if (!n.ctx.length) delete n.ctx; save(); render(); } return; }
   if (ds.where !== undefined) { state.settings.where = ds.where || null; save(); render(); return; }
+  if (ds.fileunder) { const n = byId(ds.fileunder), to = byId(ds.to); if (n && canParent(n, to)) { n.parent = to.id; state.links = state.links.filter(l => !(l.from === n.id && l.to === to.id)); save(); toast("Filed under " + pathOf(to)); render(); } return; }
   if (ds.ctxdel) { const id = ds.ctxdel; state.contexts = state.contexts.filter(c => c.id !== id); state.nodes.forEach(n => { if (n.ctx) { n.ctx = n.ctx.filter(x => x !== id); if (!n.ctx.length) delete n.ctx; } }); if (state.settings.where === id) state.settings.where = null; save(); toast("Context deleted (tasks keep everything else)"); render(); return; }
   if (ds.projview) { projView = ds.projview; render(); return; }
   if (ds.jedit) { jEdit = ds.jedit; confirmDel = false; render(); return; }
@@ -1337,6 +1341,9 @@ document.addEventListener("click", ev => {
     case "closeSheet": editing = null; confirmDel = false; render(); break;
     case "addLink": { const to = $("#l-to").value, type = $("#l-type").value; if (!to) return toast("Pick what to link to");
       if (state.links.some(l => l.from === editing && l.to === to && l.type === type)) return toast("That link already exists");
+      const me = byId(editing), target = byId(to);
+      if (me && !byId(me.parent) && (type === "part_of" || type === "serves") && canParent(me, target)) { // an unfiled item linked to a place gets filed there
+        me.parent = to; save(); toast("Filed under " + pathOf(target)); render(); break; }
       state.links.push({ id: uid(), from: editing, to, type }); save(); render(); break; }
     case "del": confirmDel = editing; render(); break;
     case "delYes": removeNode(editing); editing = null; confirmDel = false; toast("Deleted"); render(); break;
