@@ -293,6 +293,8 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .wread p:last-child{margin-bottom:0}
 .gear.qadd{color:var(--ink);font-weight:600}
 .cchips{display:flex;flex-wrap:wrap;gap:6px}
+.cchips .ctxnew{border-style:dashed}
+.newbox{margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
 .cchips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:.85rem;color:var(--ink)}
 .cchips button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:600}
 .ctxchip{font-size:.72rem;color:var(--muted);margin-left:4px}
@@ -494,7 +496,7 @@ let tab = "today", open = new Set(), editing = null, confirmDel = false, person 
 let remOpenCats = false;
 let reading = null, remEdit = null, remPanel = null, remFilter = null; // reading = {q:[ids], i, until, cat}; remPanel = "edit" | "note" | "snooze"; remFilter = null | "none" | category id
 const catLabel = id => id === "none" ? "No category" : (cById(id) || {}).name || "";
-const catOptions = sel => `<option value="none"${sel === "none" ? " selected" : ""}>No category</option>` + state.categories.map(c => `<option value="${c.id}"${sel === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+const catOptions = sel => `<option value="none"${sel === "none" ? " selected" : ""}>No category</option>` + state.categories.map(c => `<option value="${c.id}"${sel === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("") + newOpts(["category"]);
 function startReading(cat, mins = 0) { reading = { q: readingQueue(cat), i: 0, until: mins ? Date.now() + mins * 60000 : null, cat }; remPanel = null; }
 try { const ui = JSON.parse(localStorage.getItem(KEY + "-ui") || "{}"); if (ui.tab) tab = ui.tab; if (ui.open) open = new Set(ui.open); } catch (e) {}
 tab = "today"; // the app always opens on its start page
@@ -724,7 +726,7 @@ function renderInbox() {
         ${o.due ? `<p class="note">Due ${esc(o.due)}</p>` : ""}
         ${o.tasks && o.tasks.length ? `<p class="note"><b>${o.tasks.length} task${o.tasks.length === 1 ? "" : "s"}:</b></p><ul class="note" style="margin:0;padding-left:20px">${o.tasks.map(t => `<li>${esc(t.title)}${t.due ? ` <span class="muted">(due ${esc(t.due)})</span>` : ""}</li>`).join("")}</ul>` : ""}
         <label class="label" style="display:block;margin-top:10px" for="inpick-${r.id}">Put it in</label>
-        <select id="inpick-${r.id}" data-inpick="${r.id}" style="width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === pick ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <select id="inpick-${r.id}" data-inpick="${r.id}" data-newval="id:" data-newlabel="kind" style="width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === pick ? "selected" : ""}>${esc(l)}</option>`).join("")}${newOpts(NEW_FOR[OP_KINDS[r.op.type]])}</select>
         <div class="btns"><button class="btn primary" data-inapply="${r.id}">Apply</button><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`;
     }).join("") : `<div class="card"><div class="empty">Nothing waiting. 🎉</div></div>`}`;
 }
@@ -1143,12 +1145,45 @@ function cosImport(j) {
 }
 
 function ctxName(id) { const c = state.contexts.find(x => x.id === id); return c ? c.name : ""; }
-function ctxChips(sel, attr) { return `<div class="cchips">${state.contexts.map(c => `<button type="button" ${attr}="${c.id}" aria-pressed="${sel.includes(c.id)}">${esc(c.name)}</button>`).join("")}</div>`; }
+function ctxChips(sel, attr) { return `<div class="cchips">${state.contexts.map(c => `<button type="button" ${attr}="${c.id}" aria-pressed="${sel.includes(c.id)}">${esc(c.name)}</button>`).join("")}<button type="button" class="ctxnew" data-ctxnew="${attr}">＋ New</button></div>`; }
 // Where an item can live, shown as its full path ("Home › Housing › Live in a big city").
 const pathOf = n => [...ancestors(n), n].map(a => a.title).join(" › ");
-function placeSelect(id, kind, cur) {
+function placeSelect(id, kind, cur, noNew) {
   const opts = state.nodes.filter(p => p.status === "open" && rank(p.kind) < rank(kind)).map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1]));
-  return `<select id="${id}" style="width:100%"><option value="">Not filed yet</option>${opts.map(([p, path]) => `<option value="${p.id}" ${p.id === cur ? "selected" : ""}>${esc(path)}</option>`).join("")}</select>`;
+  return `<select id="${id}" style="width:100%"><option value="">Not filed yet</option>${opts.map(([p, path]) => `<option value="${p.id}" ${p.id === cur ? "selected" : ""}>${esc(path)}</option>`).join("")}${noNew ? "" : newOpts(NEW_FOR[kind])}</select>`;
+}
+/* "＋ New …" in every pick list: one reusable piece. A list offers newOpts([...kinds]); picking one opens a small
+   box right under the list (name, and for life-map items where the new one belongs). Create makes it, adds it to the
+   list and selects it, so you never leave the screen you're on. Option value "__new:<kind>"; data-newval on the
+   <select> says how its values look ("id:" for the inbox) and data-newlabel how labels look ("kind" = "Project: name"). */
+const NEW_FOR = { task: ["project"], project: ["goal", "sphere"], goal: ["area", "sphere"], area: ["sphere"] };
+const newOpts = kinds => (kinds || []).map(k => `<option value="__new:${k}">＋ New ${k === "category" ? "category" : KIND_NAME[k].toLowerCase()}…</option>`).join("");
+let nb = null; // the open "＋ New" box: { sel, kind }
+function openNewBox(sel, kind) {
+  closeNewBox(); nb = { sel, kind };
+  const what = kind === "category" ? "category" : kind === "context" ? "place" : KIND_NAME[kind].toLowerCase();
+  const parent = kind !== "category" && kind !== "context" && kind !== "sphere"
+    ? `<div class="field"><label class="label" for="nbParent">The new ${what} belongs to</label>${placeSelect("nbParent", kind, "", true)}</div>` : "";
+  (kind === "context" ? sel.parentElement : sel).insertAdjacentHTML("afterend", `<div id="newBox" class="newbox"><div class="field"><label class="label" for="nbName">New ${what}</label>
+    <input id="nbName" maxlength="120" placeholder="${kind === "context" ? "e.g. 🚌 On the bus" : "Name"}"></div>${parent}
+    <div class="btns"><button type="button" class="btn sm primary" id="nbCreate">Create</button><button type="button" class="btn sm" id="nbCancel">Cancel</button></div></div>`);
+  $("#nbName").focus();
+}
+function closeNewBox() { const b = $("#newBox"); if (b) b.remove(); nb = null; }
+function createFromNewBox() {
+  if (!nb) return; const name = $("#nbName").value.trim(); if (!name) return toast("Give it a name first");
+  const { sel, kind } = nb;
+  if (kind === "context") { // contexts are chips, not a list: add the chip and switch it on
+    const c = { id: uid(), name }; state.contexts.push(c); save(); const attr = sel.dataset.ctxnew; closeNewBox();
+    sel.insertAdjacentHTML("beforebegin", `<button type="button" ${attr}="${c.id}" aria-pressed="false">${esc(name)}</button>`);
+    sel.previousElementSibling.click(); toast("Added " + name); return; }
+  let value, label;
+  if (kind === "category") { const c = { id: uid(), name, created: new Date().toISOString() }; state.categories.push(c); save(); value = c.id; label = name; }
+  else { const n = addNode(kind, name, ($("#nbParent") && $("#nbParent").value) || null); value = (sel.dataset.newval || "") + n.id;
+    label = sel.dataset.newlabel === "kind" ? `${KIND_NAME[n.kind]}: ${n.title}` : pathOf(n); }
+  const first = sel.querySelector('option[value^="__new:"]'); const o = new Option(label, value); sel.insertBefore(o, first);
+  closeNewBox(); sel.value = value; sel.dataset.cur = value; toast("Created " + name);
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
 }
 let qa = null; // the quick-add task form: {ctx:[], today, keep}
 function renderQuickAdd() {
@@ -1178,7 +1213,7 @@ function renderSheet() {
     ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
     <div class="row2">
       <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}${n.kind === "sphere" ? "" : newOpts(NEW_FOR[n.kind])}</select></div>
     </div>
     <p class="note">${KIND_HINT[n.kind]}</p>
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
@@ -1189,7 +1224,7 @@ function renderSheet() {
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
     <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
       ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
-        <select id="l-to" aria-label="Link to"><option value="">Choose…</option>${others.map(o => `<option value="${o.id}">${KIND_NAME[o.kind]}: ${esc(o.title)}</option>`).join("")}</select></div>
+        <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${others.map(o => `<option value="${o.id}">${KIND_NAME[o.kind]}: ${esc(o.title)}</option>`).join("")}${newOpts(["project", "goal"])}</select></div>
         <div class="btns"><button class="btn sm" id="addLink">Add link</button></div>` : ""}</div>
     ${ch.length ? `<div class="field"><span class="label">Inside this (${ch.length})</span><ul class="links">${ch.map(c => `<li><a href="#" data-edit="${c.id}">${esc(c.title)}</a> ${kindChip(c.kind)}</li>`).join("")}</ul></div>` : ""}
     <div class="btns">${n.kind !== "task" ? `<button class="btn sm" data-addto="${n.id}" data-kind="${KINDS[rank(n.kind) + 1]}">+ Add inside</button>` : ""}
@@ -1225,6 +1260,9 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { qa = null; editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
+  if (el.id === "nbCreate") { createFromNewBox(); return; }
+  if (el.id === "nbCancel") { closeNewBox(); return; }
+  if (ds.ctxnew) { openNewBox(el, "context"); return; }
   if (ds.tab) { qa = null; if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
   if (el.id === "whoDoneEdit") { whoEditing = false; whoBlockEditing = null; confirmDel = false; readStep = whoHas() ? 1 : 0; render(); scrollTo(0, 0); return; }
   if (ds.whoedit) { whoBlockEditing = ds.whoedit; confirmDel = false; render(); const t = $("#whoEditText"); if (t) t.focus(); return; }
@@ -1367,6 +1405,10 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (el.closest && el.closest("#v-beh")) return;
+  if (el.tagName === "SELECT" && el.value.startsWith("__new:")) { // "＋ New …": go back to what was picked, open the box
+    const kind = el.value.slice(6), d = [...el.options].find(o => o.defaultSelected && !o.value.startsWith("__new:"));
+    el.value = el.dataset.cur != null ? el.dataset.cur : d ? d.value : el.options[0].value; openNewBox(el, kind); return; }
+  if (el.tagName === "SELECT") el.dataset.cur = el.value;
   if (el.id === "qelFile" && el.files && el.files.length) {
     Promise.all([...el.files].map(f => f.text().then(text => { const nm = f.name.replace(/\.csv$/i, "").split("_")[0].trim(); const name = nm ? nm[0].toUpperCase() + nm.slice(1) : "Event";
       return { file: f.name, name, tags: nm.toLowerCase().replace(/[^a-z0-9-]+/g, "-"), ...parseQel(text) }; })))
@@ -1429,6 +1471,7 @@ document.addEventListener("input", ev => {
   if (ev.target.id === "evSearch") { evQuery = ev.target.value; $("#evList").innerHTML = evListHtml(); } });
 document.addEventListener("toggle", ev => { if (ev.target.id === "catBox") remOpenCats = ev.target.open; }, true);
 document.addEventListener("keydown", ev => {
+  if (nb && document.activeElement && document.activeElement.id === "nbName") { if (ev.key === "Enter") { ev.preventDefault(); createFromNewBox(); return; } if (ev.key === "Escape") { ev.preventDefault(); closeNewBox(); return; } }
   if (reading && !remPanel && ev.key === "ArrowRight" && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { reading.i++; render(); return; } if (ev.key === "Escape" && editing) { editing = null; confirmDel = false; render(); } });
 let lastDay = todayKey();
 document.addEventListener("visibilitychange", () => { if (document.hidden) return; loadInbox(); if (todayKey() !== lastDay) { lastDay = todayKey(); render(); } });
