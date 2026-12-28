@@ -291,11 +291,22 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .wblock:has(#whoEditText){flex-direction:column;align-items:stretch}
 .wread p{font-family:var(--display);font-size:1.3rem;line-height:1.45;margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere}
 .wread p:last-child{margin-bottom:0}
+.gear.qadd{color:var(--ink);font-weight:600}
+.cchips{display:flex;flex-wrap:wrap;gap:6px}
+.cchips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:.85rem;color:var(--ink)}
+.cchips button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:600}
+.ctxchip{font-size:.72rem;color:var(--muted);margin-left:4px}
+.jentry{padding:10px 0;border-top:1px solid var(--line)}
+.jentry:first-child{border-top:0}
+.jentry .jt{white-space:pre-wrap;overflow-wrap:anywhere}
+.grow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.grow:first-child{border-top:0}
+.grow .t{flex:1;text-align:left;border:0;background:none;padding:0;color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
+  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear qadd" id="quickAdd" aria-label="Add a task" title="Add a task">＋ Task</button><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
   <section class="view" id="v-today"></section>
   <section class="view" id="v-beh" hidden></section>
   <section class="view" id="v-projects" hidden></section>
@@ -308,6 +319,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-read" hidden></section>
   <section class="view" id="v-plans" hidden></section>
   <section class="view" id="v-inbox" hidden></section>
+  <section class="view" id="v-journal" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -331,6 +343,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad = n => String(n).padStart(2, "0");
+const nowStamp = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 // ---------- model ----------
@@ -362,13 +375,19 @@ const rank = k => KINDS.indexOf(k);
 // v8: who:{blocks:[{id,text}], updated?, readOn?: "YYYY-MM-DD"} (the built-in "Who I am" reading: short blocks in
 //     reading order, always the user's own words),
 //     plans:[{id, title, text, created, updated?}] (free-form, one per situation).
-const DATA_V = 8;
+// v9: contexts:[{id,name}] (where or with what a task can be done), task.ctx?:[context ids],
+//     journal:[{id, at:"YYYY-MM-DDTHH:MM", text, updated?}], log:[{at, what, ref?}] (dated history of actions, for
+//     looking back and later analysis: "who-read", "plan-open", "task-done", "commit"…), settings.where (context filter).
+const DATA_V = 9;
+const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }) };
+  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }), 8: s => ({ ...s, contexts: STARTER_CTX(), journal: [], log: [] }) };
 // "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
+// One line of history per meaningful action (see the one-timeline principle): never edited, only added.
+function logIt(what, ref) { state.log.push(ref ? { at: nowStamp(), what, ref } : { at: nowStamp(), what }); }
 function whoNorm(w) {
   w = w || {}; if (Array.isArray(w.blocks)) return w;
   const blocks = String(w.text || "").split(/\n\s*\n/).map(t => t.trim()).filter(Boolean).map(text => ({ id: uid(), text }));
@@ -388,9 +407,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -549,6 +568,7 @@ function jumpCard() {
     ${b('data-tab="projects"', "🗂", "Top project", top ? esc(top.title) : "No projects yet")}
     ${b('data-tab="people"', "👥", "People", agenda ? `${agenda} agenda item${agenda === 1 ? "" : "s"}` : "No open agenda items")}
     ${b('data-tab="plans"', "🧭", "Plans", state.plans.length ? `${state.plans.length} ready` : "One per hard situation")}
+    ${b('data-tab="journal"', "📓", "Journal", state.journal.length ? `${state.journal.length} entr${state.journal.length === 1 ? "y" : "ies"}` : "Write what's on your mind")}
     ${b('data-tab="tree"', "🌳", "Life map", "The big picture")}</div></div>`;
 }
 // ---------- morning readings + plans ----------
@@ -617,6 +637,17 @@ document.addEventListener("pointerup", () => {
   if (next.length === state.who.blocks.length && next.some((b, i) => b !== state.who.blocks[i])) { state.who.blocks = next; state.who.updated = new Date().toISOString(); save(); }
   render();
 });
+let jEdit = null, jQuery = "";
+function renderJournal() {
+  const q = jQuery.toLowerCase(), list = state.journal.filter(e => !q || e.text.toLowerCase().includes(q)).sort((a, b) => b.at.localeCompare(a.at));
+  const days = []; for (const e of list) { const d = e.at.slice(0, 10); if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]); days[days.length - 1][1].push(e); }
+  $("#v-journal").innerHTML = `<div class="card"><h2>Journal</h2>
+    <form id="addJournal" class="evform" style="margin-top:8px"><textarea id="jText" class="whoedit" style="min-height:110px" placeholder="What's on your mind?" aria-label="Journal entry"></textarea><div class="btns"><button class="btn primary" type="submit">Save entry</button></div></form></div>
+    <div class="card">${state.journal.length > 3 ? `<div class="evform"><input type="search" id="jSearch" placeholder="Search your journal" aria-label="Search journal" value="${esc(jQuery)}"></div>` : ""}
+    <div id="jList">${days.length ? days.map(([d, es]) => `<div style="margin-top:10px"><span class="label">${fmtDayLong(d)}</span>${es.map(e => jEdit === e.id
+      ? `<div class="jentry"><textarea id="jEditText" class="whoedit" style="min-height:110px">${esc(e.text)}</textarea><div class="btns"><button class="btn sm primary" data-jsave="${e.id}">Save</button><button class="btn sm" data-jcancel>Cancel</button>${confirmDel === "j" + e.id ? `<button class="btn sm danger" data-jdelyes="${e.id}">Delete</button>` : `<button class="btn sm danger" data-jdel="${e.id}">Delete…</button>`}</div></div>`
+      : `<div class="jentry"><div class="muted" style="font-size:.8rem">${e.at.slice(11, 16)} <button class="btn sm" data-jedit="${e.id}" style="height:26px;margin-left:6px">Edit</button></div><div class="jt">${esc(e.text)}</div></div>`).join("")}</div>`).join("") : `<div class="empty">${state.journal.length ? "No entry matches." : "Your entries will show here, newest first."}</div>`}</div></div>`;
+}
 function renderPlans() {
   const p = planOpen && state.plans.find(x => x.id === planOpen);
   if (planEditing) {
@@ -727,16 +758,22 @@ function renderToday() {
   const t = todayKey();
   const live = state.nodes.filter(n => n.status !== "archived" && (n.kind === "task" || n.kind === "project"));
   const isToday = n => n.today || (n.due && n.due <= t);
-  const list = live.filter(n => isToday(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
+  const where = state.settings.where && state.contexts.some(c => c.id === state.settings.where) ? state.settings.where : null;
+  const fits = n => !where || !(n.ctx && n.ctx.length) || n.ctx.includes(where); // no context = anywhere
+  const list = live.filter(n => isToday(n) && fits(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
     .sort((a, b) => (a.status === "done") - (b.status === "done") || (a.due || "9").localeCompare(b.due || "9"));
   const left = list.filter(n => n.status === "open").length, done = list.length - left;
   const row = n => `<div class="trow ${n.status === "done" ? "done" : ""}">
       <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
-      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
+      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${(n.ctx || []).map(c => `<span class="ctxchip">${esc(ctxName(c))}</span>`).join("")} ${esc(why(n)) || "not filed yet"}</div></button>
       <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
   $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
-      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
+      <div class="cchips" style="margin:8px 0 4px"><span class="label" style="align-self:center">Where am I?</span><button data-where="" aria-pressed="${!where}">Anywhere</button>${state.contexts.map(c => `<button data-where="${c.id}" aria-pressed="${where === c.id}">${esc(c.name)}</button>`).join("")}</div>
+      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">${where ? "Nothing for here on today's list." : "Nothing on today's list yet. Tap ＋ Task at the top, or ☀ on any task."}</div>`}
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:.88rem">Edit contexts</summary>
+        ${state.contexts.map(c => `<div class="addrow" style="margin-top:6px"><input data-ctxname="${c.id}" value="${esc(c.name)}" aria-label="Context name"><button class="btn sm" data-ctxdel="${c.id}" aria-label="Delete context">🗑</button></div>`).join("")}
+        <form class="addrow" id="addCtx" style="margin-top:6px"><input id="newCtx" placeholder="New context, e.g. 🚌 On the bus" autocomplete="off" aria-label="New context"><button class="btn sm" type="submit">Add</button></form></details></div>
     <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
 }
 
@@ -768,14 +805,29 @@ function renderAbout() {
       <li><a href="${ABOUT.repo}" target="_blank" rel="noopener">Source code</a></li></ul></div>`;
 }
 
+let projView = "projects";
+function renderGoals() {
+  const goals = state.nodes.filter(n => n.kind === "goal" && n.status === "open").sort((a, b) => (a.due || "9").localeCompare(b.due || "9") || a.title.localeCompare(b.title));
+  const done = state.nodes.filter(n => n.kind === "goal" && n.status === "done");
+  const under = g => state.nodes.filter(n => n.parent === g.id && n.status === "open").length;
+  $("#v-projects").innerHTML = projSeg() + `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Goals</h2><span class="label">${goals.length} open</span></div>
+    <form id="addGoal" class="evform"><input type="text" id="newGoal" placeholder="A goal, e.g. Play in a band" aria-label="New goal" autocomplete="off">
+      <div class="field" style="margin-top:8px"><label class="label" for="goalParent">Belongs to</label>${placeSelect("goalParent", "goal", "")}</div>
+      <div class="btns"><button class="btn primary" type="submit">Add goal</button></div></form>
+    <div style="margin-top:8px">${goals.length ? goals.map(g => `<div class="grow"><button class="t" data-edit="${g.id}"><div class="tt"><b>${esc(g.title)}</b>${g.due ? ` <span class="chip">by ${g.due}</span>` : ""}</div><div class="why">${esc(why(g)) || "not filed yet"} · ${under(g)} project${under(g) === 1 ? "" : "s"} or tasks</div></button><button class="btn sm" data-addto="${g.id}" data-kind="project">+ Project</button></div>`).join("") : `<div class="empty">No goals yet. A goal is an outcome you want, maybe with a target date.</div>`}</div>
+    ${done.length ? `<details><summary>Reached (${done.length})</summary>${done.map(g => `<div class="grow"><button class="t" data-edit="${g.id}">✓ ${esc(g.title)}</button></div>`).join("")}</details>` : ""}</div>
+    <p class="note">Projects move goals forward. Tap "+ Project" to start one under a goal.</p>`;
+}
+const projSeg = () => `<div class="seg" role="group" aria-label="Projects or goals" style="margin:12px 0"><button data-projview="projects" aria-pressed="${projView === "projects"}">🗂 Projects</button><button data-projview="goals" aria-pressed="${projView === "goals"}">🎯 Goals</button></div>`;
 function renderProjects() {
+  if (projView === "goals") return renderGoals();
   const list = openProjects(), t = todayKey();
   const done = state.nodes.filter(n => n.kind === "project" && n.status === "done").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
   const row = (n, i) => `<div class="prow">
       <span class="num">${i + 1}</span>
       <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due ? `<span class="chip" ${n.due < t ? 'style="color:var(--neg)"' : ""}>due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
       <div class="acts"><button data-top="${n.id}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(n.title)} to the top" title="Move to top">⤒</button><button data-up="${n.id}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(n.title)} up" title="Up">↑</button><button data-down="${n.id}" ${i === list.length - 1 ? "disabled" : ""} aria-label="Move ${esc(n.title)} down" title="Down">↓</button><button data-done="${n.id}" aria-label="Mark ${esc(n.title)} done" title="Done">✓</button></div></div>`;
-  $("#v-projects").innerHTML = `
+  $("#v-projects").innerHTML = projSeg() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Projects</h2><span class="label">${list.length} open</span></div>
       <form class="addrow" id="addProject"><input id="newProject" placeholder="New project" aria-label="New project name" autocomplete="off"><button class="btn" type="submit">Add</button></form>
       ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">No projects yet. Add one above.</div>`}
@@ -1054,7 +1106,7 @@ function storageLine() {
 }
 function renderData() {
   const B = window.Behaviors;
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes · ${state.plans.length} plans`;
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes · ${state.plans.length} plans · ${state.journal.length} journal entries · ${state.log.length} history lines`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
@@ -1079,12 +1131,36 @@ function cosImport(j) {
   for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
   if (j.who && !whoHas()) { const w = whoNorm({ ...j.who }); if (w.blocks.length) { state.who = w; added++; } }
   for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
+  for (const c of j.contexts || []) if (c && c.id && c.name && !state.contexts.some(x => x.id === c.id)) state.contexts.push(c);
+  for (const x of j.journal || []) if (x && x.id && x.text && !state.journal.some(y => y.id === x.id)) { state.journal.push(x); added++; }
+  if (Array.isArray(j.log)) { const seen = new Set(state.log.map(l => l.at + l.what + (l.ref || ""))); for (const l of j.log) if (l && l.at && l.what && !seen.has(l.at + l.what + (l.ref || ""))) state.log.push(l); state.log.sort((a, b) => a.at.localeCompare(b.at)); }
   for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
   normalizeRank(); normalizePri(); save();
   return `Imported ${added} Chief of Staff item${added === 1 ? "" : "s"}.`;
 }
 
+function ctxName(id) { const c = state.contexts.find(x => x.id === id); return c ? c.name : ""; }
+function ctxChips(sel, attr) { return `<div class="cchips">${state.contexts.map(c => `<button type="button" ${attr}="${c.id}" aria-pressed="${sel.includes(c.id)}">${esc(c.name)}</button>`).join("")}</div>`; }
+// Where an item can live, shown as its full path ("Home › Housing › Live in a big city").
+const pathOf = n => [...ancestors(n), n].map(a => a.title).join(" › ");
+function placeSelect(id, kind, cur) {
+  const opts = state.nodes.filter(p => p.status === "open" && rank(p.kind) < rank(kind)).map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1]));
+  return `<select id="${id}" style="width:100%"><option value="">Not filed yet</option>${opts.map(([p, path]) => `<option value="${p.id}" ${p.id === cur ? "selected" : ""}>${esc(path)}</option>`).join("")}</select>`;
+}
+let qa = null; // the quick-add task form: {ctx:[], today, keep}
+function renderQuickAdd() {
+  $("#panel").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>New task</h2><button class="btn sm" id="qaClose">Close</button></div>
+    <form id="qaForm">
+    <div class="field"><label class="label" for="qaTitle">What's the next step?</label><input id="qaTitle" maxlength="120" autocomplete="off" placeholder="Call…, Write…, Buy…"></div>
+    <div class="field"><label class="label" for="qaParent">Belongs to</label>${placeSelect("qaParent", "task", qa.parent || "")}</div>
+    <div class="field"><span class="label">Where can I do it?</span>${ctxChips(qa.ctx, "data-qactx")}</div>
+    <div class="row2"><div class="field"><label class="label" for="qaDue">Due (optional)</label><input type="date" id="qaDue"></div>
+      <div class="field"><span class="label">Today</span><button type="button" class="btn ${qa.today ? "primary" : ""}" id="qaToday">☀ ${qa.today ? "On today's list" : "Add to today"}</button></div></div>
+    <div class="btns"><button class="btn primary" type="submit">Add task</button><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="qaKeep" ${qa.keep ? "checked" : ""}> Add another</label></div></form>`;
+  $("#sheet").hidden = false;
+}
 function renderSheet() {
+  if (qa) return renderQuickAdd();
   const n = editing && byId(editing); if (!n) { $("#sheet").hidden = true; return; }
   const parents = state.nodes.filter(p => p.status !== "archived" && canParent(n, p)).sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
   const others = state.nodes.filter(o => o.id !== n.id && o.status !== "archived").sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
@@ -1099,13 +1175,14 @@ function renderSheet() {
     ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
     <div class="row2">
       <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="f-parent">Lives in</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${KIND_NAME[p.kind]}: ${esc(p.title)}</option>`).join("")}</select></div>
+      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Lives in"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}</select></div>
     </div>
     <p class="note">${KIND_HINT[n.kind]}</p>
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
       <div class="field"><label class="label" for="f-due">${n.kind === "goal" ? "Target date" : "Due"}</label><input type="date" id="f-due" value="${n.due || ""}"></div>
       ${n.kind !== "goal" ? `<div class="field"><span class="label">Today</span><button class="btn ${n.today ? "primary" : ""}" data-sun="${n.id}">☀ ${n.today ? "On today's list" : "Add to today"}</button></div>` : "<div></div>"}</div>` : ""}
     <div class="field"><span class="label">Status</span><div class="seg" role="group">${["open", "done", "archived"].map(s => `<button data-status="${s}" aria-pressed="${n.status === s}">${s === "open" ? "Open" : s === "done" ? "Done" : "Archived"}</button>`).join("")}</div></div>
+    ${n.kind === "task" ? `<div class="field"><span class="label">Where can I do it?</span>${ctxChips(n.ctx || [], "data-nctx")}</div>` : ""}
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
     <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
       ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
@@ -1118,10 +1195,10 @@ function renderSheet() {
 }
 
 function render() {
-  const navTab = tab === "rem" || tab === "plans" ? "read" : tab; // Reminders and Plans live inside Readings
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -1142,10 +1219,10 @@ function promptAdd(kind, parentId) {
 
 document.addEventListener("click", ev => {
   if (ev.target.closest && ev.target.closest("#v-beh")) return; // Behaviors handles its own clicks
-  const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
+  const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { qa = null; editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
-  if (ds.tab) { if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (ds.tab) { qa = null; if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
   if (el.id === "whoDoneEdit") { whoEditing = false; whoBlockEditing = null; confirmDel = false; readStep = whoHas() ? 1 : 0; render(); scrollTo(0, 0); return; }
   if (ds.whoedit) { whoBlockEditing = ds.whoedit; confirmDel = false; render(); const t = $("#whoEditText"); if (t) t.focus(); return; }
   if (ds.whocancel !== undefined) { whoBlockEditing = null; confirmDel = false; render(); return; }
@@ -1156,9 +1233,9 @@ document.addEventListener("click", ev => {
     if (i >= 0 && j >= 0 && j < bl.length) { [bl[i], bl[j]] = [bl[j], bl[i]]; state.who.updated = new Date().toISOString(); save(); } render(); return; }
   if (el.id === "whoRead") { readStep = 1; render(); scrollTo(0, 0); return; }
   if (el.id === "whoEdit") { whoEditing = true; render(); return; }
-  if (el.id === "whoDone") { state.who.readOn = todayKey(); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
+  if (el.id === "whoDone") { state.who.readOn = todayKey(); logIt("who-read"); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
   if (el.id === "planNew") { planEditing = "new"; confirmDel = false; render(); return; }
-  if (ds.planopen) { tab = "plans"; planEditing = null; planOpen = ds.planopen; render(); scrollTo(0, 0); return; }
+  if (ds.planopen) { tab = "plans"; planEditing = null; planOpen = ds.planopen; logIt("plan-open", ds.planopen); save(); render(); scrollTo(0, 0); return; }
   if (ds.planedit) { planEditing = ds.planedit; confirmDel = false; render(); return; }
   if (el.id === "planBack") { planOpen = null; render(); return; }
   if (el.id === "planCancel") { planEditing = null; confirmDel = false; render(); return; }
@@ -1168,6 +1245,19 @@ document.addEventListener("click", ev => {
     if (planEditing === "new") { const n = { id: uid(), title, text, created: new Date().toISOString() }; state.plans.push(n); planOpen = n.id; }
     else { const x = state.plans.find(y => y.id === planEditing); if (x) { x.title = title; x.text = text; x.updated = new Date().toISOString(); } }
     planEditing = null; save(); toast("Plan saved"); render(); return; }
+  if (el.id === "quickAdd") { editing = null; qa = { ctx: [], today: true, keep: false, parent: "" }; render(); const t = $("#qaTitle"); if (t) t.focus(); return; }
+  if (el.id === "qaClose") { qa = null; render(); return; }
+  if (el.id === "qaToday") { qa.today = !qa.today; qa.parent = $("#qaParent").value; const t = $("#qaTitle").value; render(); $("#qaTitle").value = t; return; }
+  if (ds.qactx) { qa.ctx = qa.ctx.includes(ds.qactx) ? qa.ctx.filter(x => x !== ds.qactx) : [...qa.ctx, ds.qactx]; el.setAttribute("aria-pressed", qa.ctx.includes(ds.qactx)); return; }
+  if (ds.nctx) { const n = byId(editing); if (n) { const c = n.ctx || []; n.ctx = c.includes(ds.nctx) ? c.filter(x => x !== ds.nctx) : [...c, ds.nctx]; if (!n.ctx.length) delete n.ctx; save(); render(); } return; }
+  if (ds.where !== undefined) { state.settings.where = ds.where || null; save(); render(); return; }
+  if (ds.ctxdel) { const id = ds.ctxdel; state.contexts = state.contexts.filter(c => c.id !== id); state.nodes.forEach(n => { if (n.ctx) { n.ctx = n.ctx.filter(x => x !== id); if (!n.ctx.length) delete n.ctx; } }); if (state.settings.where === id) state.settings.where = null; save(); toast("Context deleted (tasks keep everything else)"); render(); return; }
+  if (ds.projview) { projView = ds.projview; render(); return; }
+  if (ds.jedit) { jEdit = ds.jedit; confirmDel = false; render(); return; }
+  if (ds.jcancel !== undefined) { jEdit = null; confirmDel = false; render(); return; }
+  if (ds.jsave) { const e = state.journal.find(x => x.id === ds.jsave), v = $("#jEditText").value.trim(); if (e && v) { e.text = v; e.updated = new Date().toISOString(); save(); } jEdit = null; render(); return; }
+  if (ds.jdel) { confirmDel = "j" + ds.jdel; render(); return; }
+  if (ds.jdelyes) { state.journal = state.journal.filter(x => x.id !== ds.jdelyes); jEdit = null; confirmDel = false; save(); toast("Entry deleted"); render(); return; }
   if (ds.inapply) { decideInbox(ds.inapply, "applied"); return; }
   if (ds.inskip) { decideInbox(ds.inskip, "skipped"); return; }
   if (el.id === "inboxRefresh") { loadInbox(true); toast("Checking…"); return; }
@@ -1180,7 +1270,7 @@ document.addEventListener("click", ev => {
   if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
-  if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
+  if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; logIt(n.status === "done" ? "done" : "reopened", n.id); n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
   if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat === "all" ? null : ds.readcat); render(); scrollTo(0, 0); return; }
   if (ds.evwhen) { evWhen = ds.evwhen; const t = $("#evText").value, g = $("#evTags").value; render(); $("#evText").value = t; $("#evTags").value = g; return; }
   if (ds.evaddtag) { const box = $("#evTags"), cur = parseTags(box.value); if (!cur.includes(ds.evaddtag)) cur.push(ds.evaddtag); box.value = cur.join(", "); el.setAttribute("aria-pressed", "true"); return; }
@@ -1296,6 +1386,13 @@ document.addEventListener("change", ev => {
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
+  if (ev.target.id === "qaForm") { ev.preventDefault(); const title = $("#qaTitle").value.trim(); if (!title) { toast("Name the task first"); return; }
+    const n = addNode("task", title, $("#qaParent").value || null); if (qa.ctx.length) n.ctx = [...qa.ctx]; n.today = !!qa.today; n.due = $("#qaDue").value || null; save();
+    const keep = $("#qaKeep").checked; toast(`Added "${title}"${n.today ? " to today" : ""}`);
+    if (keep) { qa = { ...qa, keep: true, parent: $("#qaParent").value }; render(); $("#qaTitle").focus(); } else { qa = null; render(); } return; }
+  if (ev.target.id === "addCtx") { ev.preventDefault(); const v = $("#newCtx").value.trim(); if (!v) return; state.contexts.push({ id: uid(), name: v }); save(); render(); return; }
+  if (ev.target.id === "addGoal") { ev.preventDefault(); const v = $("#newGoal").value.trim(); if (!v) return; addNode("goal", v, $("#goalParent").value || null); toast("Goal added. Tap it to set a target date."); render(); return; }
+  if (ev.target.id === "addJournal") { ev.preventDefault(); const v = $("#jText").value.trim(); if (!v) return; state.journal.push({ id: uid(), at: nowStamp(), text: v }); save(); toast("Saved to your journal"); render(); return; }
   if (ev.target.id === "whoAdd") { ev.preventDefault(); const v = $("#whoNew").value.trim(); if (!v) return; state.who.blocks.push({ id: uid(), text: v }); state.who.updated = new Date().toISOString(); save(); render(); const n = $("#whoNew"); if (n) n.focus(); return; }
   if (ev.target.id === "addQuote") { ev.preventDefault(); const text = $("#qText").value.trim(); if (!text) return; const by = $("#qBy").value.trim();
     const q = { id: uid(), text, created: new Date().toISOString() }; if (by) q.by = by; state.quotes.push(q); save(); toast("Quote added"); render(); return; }
@@ -1319,6 +1416,8 @@ document.addEventListener("submit", ev => {
 document.addEventListener("input", ev => {
   if (ev.target.dataset && ev.target.dataset.qelname !== undefined && qel) { qel.files[+ev.target.dataset.qelname].name = ev.target.value; return; }
   if (ev.target.dataset && ev.target.dataset.qeltags !== undefined && qel) { qel.files[+ev.target.dataset.qeltags].tags = ev.target.value; return; }
+  if (ev.target.id === "jSearch") { jQuery = ev.target.value; renderJournal(); const n = $("#jSearch"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }
+  if (ev.target.dataset && ev.target.dataset.ctxname) { const c = state.contexts.find(x => x.id === ev.target.dataset.ctxname); if (c && ev.target.value.trim()) { c.name = ev.target.value.trim(); save(); } return; }
   if (ev.target.id === "planSearch") { planQuery = ev.target.value; const f = document.activeElement; renderPlans(); const n = $("#planSearch"); if (n && f && f.id === "planSearch") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }
   if (ev.target.id === "evSearch") { evQuery = ev.target.value; $("#evList").innerHTML = evListHtml(); } });
 document.addEventListener("toggle", ev => { if (ev.target.id === "catBox") remOpenCats = ev.target.open; }, true);

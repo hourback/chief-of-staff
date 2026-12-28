@@ -23,6 +23,8 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🧪 **Jump in**: one-tap buttons to log a behavior, log an event (with today's count), read reminders,
   your top project, People (open agenda items) and the Life map.
 - **Today's list** shows tasks and projects that are **on today's list** (☀) or **due today or earlier**.
+- 🧪 **Where am I?** chips on Today's list (Anywhere / Home / Town / Calls / Computer / Errands, your own too) show only
+  what you can do there. A task with no context counts as doable anywhere. *Edit contexts* (under the list) adds or removes them.
 - Every item shows **why** it matters: the sphere › area › goal › project it lives in.
 - Tick ✓ to mark done (done items stay visible for the day, crossed out). Tap a name to open its editor.
 - 🗓 Planned: opinionated suggestions ("do this next"), the pinned reminder card, the daily plan.
@@ -43,9 +45,17 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Search, filter by tag, tap an event to edit or delete it. Last 30 days shown, "Show older" for more.
 - **Import from Quick Event Logger**: choose its CSV exports, check the preview, then import. Running it twice adds nothing twice.
 
+### ＋ Task (button at the top, on every screen) 🧪
+- Add a task in seconds: the next step, **Belongs to** (any sphere › area › goal › project, shown as a full path),
+  where you can do it (contexts), ☀ on today's list (on by default), optional due date.
+- **Add another** keeps the form open with the same place and contexts, for typing several in a row.
+
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
 - ⤒ move to top · ↑ / ↓ nudge · ✓ done (Done list, reopen) · tap a name to file it in the Life map.
+- 🧪 A switch at the top: **Projects | Goals**. Goals: add a goal and say what it belongs to, see how many projects
+  and tasks serve it, and **+ Project** starts a project under it.
+- 🧪 Every editor shows **Belongs to** with full paths (Home › Move), and tasks get context chips there too.
 
 ### 👥 People ✅
 - People you meet regularly, each with an **agenda**:
@@ -67,6 +77,10 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🧪 **Quick button**: the pinned category floats as a big button on every screen, above the tab bar.
   It starts as "🚀 Get me going" (your old getting-going reminders). A checkbox hides it. See issue #15.
 - 🗓 One-time bulk import of your existing reminders (Todoist, Docs, Trello), done by Sophie, not a user feature.
+
+### 📓 Journal 🧪 (from Jump in)
+- Write what's on your mind; entries are dated and timed, newest first, grouped by day.
+- Tap Edit to change or delete one. Search appears once you have more than 3.
 
 ### 🌳 Life map ✅ (first draft: test and tweak)
 - Your life as a tree: **Sphere of life › Area › Goal › Project › Task**. Starter spheres suggested when empty.
@@ -95,6 +109,8 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Works **offline**; everything is saved on your phone.
 - Before any upgrade changes the saved data, an untouched **safety copy** is kept on the phone.
 - An older cached copy of the app can never overwrite newer data.
+- 🧪 **History**: the app quietly keeps a dated record of key actions (task done/reopened, Who I am read,
+  plan opened) for later looks back. Nothing is shown yet; it is in your backups. Decision record #33.
 
 ## Ideas captured for later 🗓
 - **Daily plan** with separate *Tasks* and *Script* (exact physical next steps).
