@@ -380,13 +380,18 @@ const rank = k => KINDS.indexOf(k);
 // v9: contexts:[{id,name}] (where or with what a task can be done), task.ctx?:[context ids],
 //     journal:[{id, at:"YYYY-MM-DDTHH:MM", text, updated?}], log:[{at, what, ref?}] (dated history of actions, for
 //     looking back and later analysis: "who-read", "plan-open", "task-done", "commit"…), settings.where (context filter).
-const DATA_V = 9;
+const DATA_V = 10;
 const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }), 8: s => ({ ...s, contexts: STARTER_CTX(), journal: [], log: [] }) };
+  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }), 8: s => ({ ...s, contexts: STARTER_CTX(), journal: [], log: [] }),
+  // v10: a task belongs to any number of places, all equal. A task with no first place but an "is also part of" link gets that place.
+  9: s => { const nodes = (s.nodes || []).map(n => ({ ...n })), links = [...(s.links || [])], has = id => nodes.some(x => x.id === id);
+    nodes.forEach(n => { if (n.kind !== "task" || has(n.parent)) return; const i = links.findIndex(l => l.from === n.id && l.type === "part_of" && has(l.to));
+      if (i >= 0) { n.parent = links[i].to; links.splice(i, 1); } });
+    return { ...s, nodes, links }; } };
 // "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
 // One line of history per meaningful action (see the one-timeline principle): never edited, only added.
 function logIt(what, ref) { state.log.push(ref ? { at: nowStamp(), what, ref } : { at: nowStamp(), what }); }
@@ -473,7 +478,22 @@ const order = (a, b) => (a.status === "done") - (b.status === "done") || rank(a.
 const ancestors = n => { const out = []; const seen = new Set([n.id]); let p = byId(n.parent); while (p && !seen.has(p.id)) { out.unshift(p); seen.add(p.id); p = byId(p.parent); } return out; };
 const descendants = id => { const out = new Set(); const walk = x => state.nodes.forEach(n => { if (n.parent === x && !out.has(n.id)) { out.add(n.id); walk(n.id); } }); walk(id); return out; };
 const canParent = (child, parent) => parent && parent.id !== child.id && rank(parent.kind) < rank(child.kind) && !descendants(child.id).has(parent.id);
+// Every place an item belongs to, all equal. Stored as `parent` (the first) plus "part_of" links (the rest).
+const belongs = n => [...new Set([n.parent, ...state.links.filter(l => l.from === n.id && l.type === "part_of").map(l => l.to)])].map(byId).filter(Boolean);
+function addBelong(n, id) {
+  if (!byId(id) || belongs(n).some(b => b.id === id)) return;
+  if (!byId(n.parent)) n.parent = id; else state.links.push({ id: uid(), from: n.id, to: id, type: "part_of" });
+}
+function removeBelong(n, id) {
+  if (n.parent === id) { const l = state.links.find(l => l.from === n.id && l.type === "part_of" && byId(l.to));
+    n.parent = l ? l.to : null; if (l) state.links = state.links.filter(x => x !== l); }
+  else state.links = state.links.filter(l => !(l.from === n.id && l.to === id && l.type === "part_of"));
+}
+// What shows inside an item in the map: what lives there, plus tasks that also belong there.
+const treeKids = id => { const ch = kids(id), more = state.links.filter(l => l.to === id && l.type === "part_of").map(l => byId(l.from))
+  .filter(t => t && t.kind === "task" && t.status !== "archived" && !ch.includes(t)); return [...ch, ...more].sort(order); };
 const why = n => {
+  if (n.kind === "task" && belongs(n).length > 1) return belongs(n).map(pathOf).join(" · ");
   const chain = ancestors(n).map(a => a.title);
   const serves = state.links.filter(l => l.from === n.id && l.type === "serves").map(l => byId(l.to)).filter(Boolean).map(g => g.title);
   return [chain.join(" › "), serves.length ? "serves " + serves.join(", ") : ""].filter(Boolean).join(" · ");
@@ -485,7 +505,7 @@ function addNode(kind, title, parent) {
 }
 function removeNode(id) {
   const n = byId(id); if (!n) return;
-  state.nodes.forEach(c => { if (c.parent === id) c.parent = n.parent; }); // children move up, never lost
+  state.nodes.forEach(c => { if (c.parent !== id) return; if (c.kind === "task" && belongs(c).length > 1) removeBelong(c, id); else c.parent = n.parent; }); // children move up (or to their other place), never lost
   state.nodes = state.nodes.filter(x => x.id !== id);
   state.links = state.links.filter(l => l.from !== id && l.to !== id);
   normalizePri(); save();
@@ -844,7 +864,7 @@ function renderTree() {
   const spheres = state.nodes.filter(n => n.kind === "sphere" && n.status !== "archived").sort(order);
   const loose = state.nodes.filter(n => n.kind !== "sphere" && !byId(n.parent) && n.status !== "archived").sort(order);
   const item = n => {
-    const ch = kids(n.id), isOpen = open.has(n.id), nextKind = KINDS[Math.min(rank(n.kind) + 1, 4)];
+    const ch = treeKids(n.id), isOpen = open.has(n.id), nextKind = KINDS[Math.min(rank(n.kind) + 1, 4)];
     return `<li class="${n.kind === "sphere" ? "sphere-row" : ""}"><div class="node ${n.status === "done" ? "done" : ""}">
         <button class="tw" data-tw="${n.id}" ${ch.length ? "" : "disabled"} aria-label="${isOpen ? "Collapse" : "Expand"}" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"}</button>
         <button class="t" data-edit="${n.id}">${n.kind === "sphere" ? "" : kindChip(n.kind)}<span class="n">${esc(n.title)}</span>${ch.length && !isOpen ? `<span class="chip">${ch.length}</span>` : ""}${n.today ? " ☀" : ""}</button>
@@ -1202,19 +1222,23 @@ function renderSheet() {
   const n = editing && byId(editing); if (!n) { $("#sheet").hidden = true; return; }
   const parents = state.nodes.filter(p => p.status !== "archived" && canParent(n, p)).sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
   const others = state.nodes.filter(o => o.id !== n.id && o.status !== "archived").sort((a, b) => rank(a.kind) - rank(b.kind) || a.title.localeCompare(b.title));
-  const links = state.links.filter(l => l.from === n.id || l.to === n.id).map(l => {
+  const links = state.links.filter(l => (l.from === n.id || l.to === n.id) && !(l.type === "part_of" && byId(l.from) && byId(l.from).kind === "task")).map(l => {
     const out = l.from === n.id, other = byId(out ? l.to : l.from); if (!other) return "";
     return `<li><span>${out ? "" : `${esc(other.title)} `}<span class="muted">${out ? LINK_TYPES[l.type] : LINK_TYPES[l.type] + " this"}</span>${out ? ` ${esc(other.title)}` : ""} ${kindChip(other.kind)}</span><button class="x" data-unlink="${l.id}" aria-label="Remove link">✕</button></li>`;
   }).join("");
-  const ch = kids(n.id), crumbs = ancestors(n);
+  const ch = treeKids(n.id), crumbs = n.kind === "task" && belongs(n).length > 1 ? [] : ancestors(n);
   $("#panel").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">${kindChip(n.kind)}<button class="btn sm" id="closeSheet">Done</button></div>
     <div class="field"><label class="label" for="f-title">Title</label><input id="f-title" value="${esc(n.title)}" maxlength="120"></div>
     ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
     <div class="row2">
       <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
-      <div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}${n.kind === "sphere" ? "" : newOpts(NEW_FOR[n.kind])}</select></div>
+      ${n.kind === "task" ? "<div></div>" : `<div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}${n.kind === "sphere" ? "" : newOpts(NEW_FOR[n.kind])}</select></div>`}
     </div>
+    ${n.kind === "task" ? `<div class="field"><label class="label" for="f-addbelong">Belongs to</label>
+      ${belongs(n).length ? `<ul class="links">${belongs(n).map(b => `<li><span>${esc(pathOf(b))} ${kindChip(b.kind)}</span><button class="x" data-unbelong="${b.id}" aria-label="Remove from ${esc(b.title)}">✕</button></li>`).join("")}</ul>` : `<p class="note">Not filed yet.</p>`}
+      <select id="f-addbelong"><option value="">${belongs(n).length ? "＋ Also add to…" : "Add to…"}</option>${parents.filter(p => !belongs(n).includes(p)).map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}">${esc(path)}</option>`).join("")}${newOpts(NEW_FOR.task)}</select>
+      <p class="note">A task can belong to as many projects as it helps. All count the same.</p></div>` : ""}
     <p class="note">${KIND_HINT[n.kind]}</p>
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
       <div class="field"><label class="label" for="f-due">${n.kind === "goal" ? "Target date" : "Due"}</label><input type="date" id="f-due" value="${n.due || ""}"></div>
@@ -1223,7 +1247,7 @@ function renderSheet() {
     ${n.kind === "task" ? `<div class="field"><span class="label">Where can I do it?</span>${ctxChips(n.ctx || [], "data-nctx")}</div>` : ""}
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
     <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
-      ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
+      ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).filter(([k]) => !(n.kind === "task" && k === "part_of")).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
         <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${others.map(o => `<option value="${o.id}">${KIND_NAME[o.kind]}: ${esc(o.title)}</option>`).join("")}${newOpts(["project", "goal"])}</select></div>
         <div class="btns"><button class="btn sm" id="addLink">Add link</button></div>` : ""}</div>
     ${ch.length ? `<div class="field"><span class="label">Inside this (${ch.length})</span><ul class="links">${ch.map(c => `<li><a href="#" data-edit="${c.id}">${esc(c.title)}</a> ${kindChip(c.kind)}</li>`).join("")}</ul></div>` : ""}
@@ -1261,6 +1285,7 @@ document.addEventListener("click", ev => {
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
   if (el.id === "nbCreate") { createFromNewBox(); return; }
+  if (ds.unbelong) { const n = byId(editing); if (n) { removeBelong(n, ds.unbelong); save(); render(); } return; }
   if (el.id === "nbCancel") { closeNewBox(); return; }
   if (ds.ctxnew) { openNewBox(el, "context"); return; }
   if (ds.tab) { qa = null; if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
@@ -1424,6 +1449,7 @@ document.addEventListener("change", ev => {
   if (el.id === "f-title") { const v = el.value.trim(); if (v) { n.title = v; save(); render(); } else el.value = n.title; }
   else if (el.id === "f-notes") { n.notes = el.value; save(); }
   else if (el.id === "f-due") { n.due = el.value || null; save(); render(); }
+  else if (el.id === "f-addbelong") { if (el.value) { addBelong(n, el.value); save(); render(); } }
   else if (el.id === "f-parent") { n.parent = el.value || null; save(); render(); }
   else if (el.id === "f-kind") {
     n.kind = el.value; if (n.kind === "sphere") n.parent = null;

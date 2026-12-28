@@ -93,6 +93,10 @@ affirmations, Beck Diet Solution tools.
   done, reopened, who-read, plan-open (append-only history, principle #33). ＋ Task quick add = `qa` state rendered
   in the sheet (`renderQuickAdd`); `placeSelect()` lists full paths. Projects tab has `projView` projects|goals.
   Import merges contexts/journal by id and log by at+what+ref.
+- Belongs to (data v10): a task's places are `parent` + its `part_of` links, shown and treated as equals
+  (`belongs()`, `addBelong()`, `removeBelong()`, `treeKids()`); removing the first promotes the next. v10 migration files a
+  task that had only a part_of link. Non-task items still have one parent. "＋ New …" in lists: `newOpts()`,
+  `openNewBox()`, `createFromNewBox()` (option value `__new:<kind>`; the select gets the new option and a change event).
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

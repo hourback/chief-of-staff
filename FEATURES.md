@@ -86,6 +86,10 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Your life as a tree: **Sphere of life › Area › Goal › Project › Task**. Starter spheres suggested when empty.
 - \+ adds an item inside another. Tap an item to edit: name, kind, where it lives, due date, ☀ today, status, notes.
 - **Links** between any two items: *serves*, *is also part of*, *is blocked by*, *is waiting on*.
+- 🧪 A **task can belong to several projects**, all equal: its editor lists them under *Belongs to* (✕ removes one,
+  *＋ Also add to…* adds another). The Life map shows it under each, and Today names them all. Decision record #21.
+- 🧪 **＋ New …** at the end of every pick list (project, goal, area, sphere, reminder category, context): a small box
+  opens right there; *Create* makes it and picks it, so you never leave the screen you're on.
 - 🧪 Linking a **not filed** item to a place it could live (e.g. a task *is also part of* a project) files it there.
   Items under *Not filed yet* that already have such a link get a one-tap **File under …** button.
 - Deleting an item moves what was inside it up one level; nothing is lost.
