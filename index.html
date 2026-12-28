@@ -59,6 +59,7 @@ section.view{display:flex;flex-direction:column;gap:18px;padding-top:18px}
 .btn.sm{height:34px;padding:0 12px;font-size:.84rem}
 .btn.danger{color:var(--neg);border-color:var(--neg)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
+.chip.impact{background:#fff3d6;color:#8a5a00}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:600;background:var(--empty);color:var(--muted);white-space:nowrap}
 .kind{color:var(--kc);background:color-mix(in srgb,var(--kc) 14%,transparent)}
 .k-sphere{--kc:var(--k-sphere)} .k-area{--kc:var(--k-area)} .k-goal{--kc:var(--k-goal)} .k-project{--kc:var(--k-project)} .k-task{--kc:var(--k-task)}
@@ -292,6 +293,8 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .wread p{font-family:var(--display);font-size:1.3rem;line-height:1.45;margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere}
 .wread p:last-child{margin-bottom:0}
 .gear.qadd{color:var(--ink);font-weight:600}
+.libitem{display:block;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.librow{display:flex;align-items:center;gap:8px}.librow .libitem{flex:1}
 .cchips{display:flex;flex-wrap:wrap;gap:6px}
 .cchips .ctxnew{border-style:dashed}
 .newbox{margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
@@ -322,6 +325,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-plans" hidden></section>
   <section class="view" id="v-inbox" hidden></section>
   <section class="view" id="v-journal" hidden></section>
+  <section class="view" id="v-library" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -380,7 +384,7 @@ const rank = k => KINDS.indexOf(k);
 // v9: contexts:[{id,name}] (where or with what a task can be done), task.ctx?:[context ids],
 //     journal:[{id, at:"YYYY-MM-DDTHH:MM", text, updated?}], log:[{at, what, ref?}] (dated history of actions, for
 //     looking back and later analysis: "who-read", "plan-open", "task-done", "commit"…), settings.where (context filter).
-const DATA_V = 10;
+const DATA_V = 11;
 const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
@@ -391,7 +395,8 @@ const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load
   9: s => { const nodes = (s.nodes || []).map(n => ({ ...n })), links = [...(s.links || [])], has = id => nodes.some(x => x.id === id);
     nodes.forEach(n => { if (n.kind !== "task" || has(n.parent)) return; const i = links.findIndex(l => l.from === n.id && l.type === "part_of" && has(l.to));
       if (i >= 0) { n.parent = links[i].to; links.splice(i, 1); } });
-    return { ...s, nodes, links }; } };
+    return { ...s, nodes, links }; },
+  10: s => ({ ...s, library: [] }) };
 // "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
 // One line of history per meaningful action (see the one-timeline principle): never edited, only added.
 function logIt(what, ref) { state.log.push(ref ? { at: nowStamp(), what, ref } : { at: nowStamp(), what }); }
@@ -414,9 +419,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -492,6 +497,9 @@ function removeBelong(n, id) {
 // What shows inside an item in the map: what lives there, plus tasks that also belong there.
 const treeKids = id => { const ch = kids(id), more = state.links.filter(l => l.to === id && l.type === "part_of").map(l => byId(l.from))
   .filter(t => t && t.kind === "task" && t.status !== "archived" && !ch.includes(t)); return [...ch, ...more].sort(order); };
+// Impact: how many projects (or goals) a task moves forward at once. More = do it sooner (decision record #21).
+const impact = n => n.kind === "task" ? belongs(n).filter(b => b.kind === "project" || b.kind === "goal").length : 0;
+const impactChip = n => { const k = impact(n); return k > 1 ? ` <span class="chip impact" title="Moves ${k} projects forward">⚡ ${k} projects</span>` : ""; };
 const why = n => {
   if (n.kind === "task" && belongs(n).length > 1) return belongs(n).map(pathOf).join(" · ");
   const chain = ancestors(n).map(a => a.title);
@@ -591,6 +599,7 @@ function jumpCard() {
     ${b('data-tab="people"', "👥", "People", agenda ? `${agenda} agenda item${agenda === 1 ? "" : "s"}` : "No open agenda items")}
     ${b('data-tab="plans"', "🧭", "Plans", state.plans.length ? `${state.plans.length} ready` : "One per hard situation")}
     ${b('data-tab="journal"', "📓", "Journal", state.journal.length ? `${state.journal.length} entr${state.journal.length === 1 ? "y" : "ies"}` : "Write what's on your mind")}
+    ${b('data-tab="library"', "📚", "Library", state.library.length ? `${LIBRARY.length} picks + ${state.library.length} of yours` : `${LIBRARY.length} hand-picked resource${LIBRARY.length === 1 ? "" : "s"}`)}
     ${b('data-tab="tree"', "🌳", "Life map", "The big picture")}</div></div>`;
 }
 // ---------- morning readings + plans ----------
@@ -669,6 +678,29 @@ function renderJournal() {
     <div id="jList">${days.length ? days.map(([d, es]) => `<div style="margin-top:10px"><span class="label">${fmtDayLong(d)}</span>${es.map(e => jEdit === e.id
       ? `<div class="jentry"><textarea id="jEditText" class="whoedit" style="min-height:110px">${esc(e.text)}</textarea><div class="btns"><button class="btn sm primary" data-jsave="${e.id}">Save</button><button class="btn sm" data-jcancel>Cancel</button>${confirmDel === "j" + e.id ? `<button class="btn sm danger" data-jdelyes="${e.id}">Delete</button>` : `<button class="btn sm danger" data-jdel="${e.id}">Delete…</button>`}</div></div>`
       : `<div class="jentry"><div class="muted" style="font-size:.8rem">${e.at.slice(11, 16)} <button class="btn sm" data-jedit="${e.id}" style="height:26px;margin-left:6px">Edit</button></div><div class="jt">${esc(e.text)}</div></div>`).join("")}</div>`).join("") : `<div class="empty">${state.journal.length ? "No entry matches." : "Your entries will show here, newest first."}</div>`}</div></div>`;
+}
+// ---------- library ----------
+// Curated: resources the app recommends, chosen by hand and kept here (app content, like QUOTES). My library: the user's own links.
+const LIBRARY = [
+  { id: "lib-ferriss", kind: "Podcast", title: "The Tim Ferriss Show", by: "Tim Ferriss", url: "https://tim.blog/podcast/",
+    why: "Long interviews with people at the top of their fields about the habits, tools and routines behind their work." },
+];
+let libEdit = null;
+const libUrl = u => { u = u.trim(); return /^https?:\/\//i.test(u) ? u : "https://" + u; };
+const libHost = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+function renderLibrary() {
+  const kinds = [...new Set(LIBRARY.map(x => x.kind))];
+  const link = x => `<a class="libitem" href="${esc(x.url)}" target="_blank" rel="noopener"><b>${esc(x.title)}</b>${x.by ? ` <span class="muted">· ${esc(x.by)}</span>` : ""}<div class="muted" style="font-size:.85rem">${esc(x.why || x.note || libHost(x.url))}</div></a>`;
+  $("#v-library").innerHTML = `<div class="card"><h2>Library</h2><p class="note">Hand-picked resources worth your time. Tap one to open it.</p>
+    ${kinds.map(k => `<div style="margin-top:10px"><span class="label">${esc(k)}s</span>${LIBRARY.filter(x => x.kind === k).map(link).join("")}</div>`).join("")}</div>
+    <div class="card"><h2>My library</h2>
+      <form id="addLib" class="evform" style="margin-top:8px"><input id="libTitle" maxlength="120" placeholder="Name, e.g. a podcast or channel" aria-label="Name">
+        <input id="libLink" inputmode="url" placeholder="Link (web address)" aria-label="Link"><input id="libNote" maxlength="200" placeholder="Why it helps (optional)" aria-label="Why it helps">
+        <div class="btns"><button class="btn primary" type="submit">Add to my library</button></div></form>
+      ${state.library.length ? state.library.slice().sort((a, b) => a.title.localeCompare(b.title)).map(x => libEdit === x.id
+        ? `<div class="jentry evform"><input id="libETitle" value="${esc(x.title)}" aria-label="Name"><input id="libELink" value="${esc(x.url)}" aria-label="Link"><input id="libENote" value="${esc(x.note || "")}" aria-label="Why it helps">
+            <div class="btns"><button class="btn sm primary" data-libsave="${x.id}">Save</button><button class="btn sm" data-libcancel>Cancel</button>${confirmDel === "lib" + x.id ? `<button class="btn sm danger" data-libdelyes="${x.id}">Delete</button>` : `<button class="btn sm danger" data-libdel="${x.id}">Delete…</button>`}</div></div>`
+        : `<div class="librow">${link(x)}<button class="btn sm" data-libedit="${x.id}">Edit</button></div>`).join("") : `<div class="empty">Add podcasts, channels, websites or accounts that help you.</div>`}</div>`;
 }
 function renderPlans() {
   const p = planOpen && state.plans.find(x => x.id === planOpen);
@@ -787,7 +819,7 @@ function renderToday() {
   const left = list.filter(n => n.status === "open").length, done = list.length - left;
   const row = n => `<div class="trow ${n.status === "done" ? "done" : ""}">
       <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
-      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${(n.ctx || []).map(c => `<span class="ctxchip">${esc(ctxName(c))}</span>`).join("")} ${esc(why(n)) || "not filed yet"}</div></button>
+      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)}${impactChip(n)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${(n.ctx || []).map(c => `<span class="ctxchip">${esc(ctxName(c))}</span>`).join("")} ${esc(why(n)) || "not filed yet"}</div></button>
       <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
   $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
@@ -867,7 +899,7 @@ function renderTree() {
     const ch = treeKids(n.id), isOpen = open.has(n.id), nextKind = KINDS[Math.min(rank(n.kind) + 1, 4)];
     return `<li class="${n.kind === "sphere" ? "sphere-row" : ""}"><div class="node ${n.status === "done" ? "done" : ""}">
         <button class="tw" data-tw="${n.id}" ${ch.length ? "" : "disabled"} aria-label="${isOpen ? "Collapse" : "Expand"}" aria-expanded="${isOpen}">${isOpen ? "▾" : "▸"}</button>
-        <button class="t" data-edit="${n.id}">${n.kind === "sphere" ? "" : kindChip(n.kind)}<span class="n">${esc(n.title)}</span>${ch.length && !isOpen ? `<span class="chip">${ch.length}</span>` : ""}${n.today ? " ☀" : ""}</button>
+        <button class="t" data-edit="${n.id}">${n.kind === "sphere" ? "" : kindChip(n.kind)}<span class="n">${esc(n.title)}</span>${impactChip(n)}${ch.length && !isOpen ? `<span class="chip">${ch.length}</span>` : ""}${n.today ? " ☀" : ""}</button>
         ${n.kind !== "task" ? `<button class="add" data-addto="${n.id}" data-kind="${nextKind}" aria-label="Add inside ${esc(n.title)}">+</button>` : ""}</div>
       ${isOpen && ch.length ? `<ul class="tree">${ch.map(item).join("")}</ul>` : ""}</li>`;
   };
@@ -1157,6 +1189,7 @@ function cosImport(j) {
   if (j.who && !whoHas()) { const w = whoNorm({ ...j.who }); if (w.blocks.length) { state.who = w; added++; } }
   for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
   for (const c of j.contexts || []) if (c && c.id && c.name && !state.contexts.some(x => x.id === c.id)) state.contexts.push(c);
+  for (const x of j.library || []) if (x && x.id && x.url && !state.library.some(y => y.id === x.id)) { state.library.push(x); added++; }
   for (const x of j.journal || []) if (x && x.id && x.text && !state.journal.some(y => y.id === x.id)) { state.journal.push(x); added++; }
   if (Array.isArray(j.log)) { const seen = new Set(state.log.map(l => l.at + l.what + (l.ref || ""))); for (const l of j.log) if (l && l.at && l.what && !seen.has(l.at + l.what + (l.ref || ""))) state.log.push(l); state.log.sort((a, b) => a.at.localeCompare(b.at)); }
   for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
@@ -1257,10 +1290,10 @@ function renderSheet() {
 }
 
 function render() {
-  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" ? "today" : tab; // Reminders and Plans live inside Readings
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else if (tab === "library") renderLibrary(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -1283,8 +1316,15 @@ document.addEventListener("click", ev => {
   if (ev.target.closest && ev.target.closest("#v-beh")) return; // Behaviors handles its own clicks
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { qa = null; editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
+  if (el.classList.contains("libitem")) return; // real links: let them open
   if (el.tagName === "A") ev.preventDefault();
   if (el.id === "nbCreate") { createFromNewBox(); return; }
+  if (ds.libedit) { libEdit = ds.libedit; confirmDel = false; render(); return; }
+  if (ds.libcancel !== undefined) { libEdit = null; confirmDel = false; render(); return; }
+  if (ds.libdel) { confirmDel = "lib" + ds.libdel; render(); return; }
+  if (ds.libdelyes) { state.library = state.library.filter(x => x.id !== ds.libdelyes); libEdit = null; confirmDel = false; save(); toast("Removed from your library"); render(); return; }
+  if (ds.libsave) { const x = state.library.find(y => y.id === ds.libsave), t = $("#libETitle").value.trim(), u = $("#libELink").value.trim();
+    if (x && t && u) { x.title = t; x.url = libUrl(u); x.note = $("#libENote").value.trim(); save(); } libEdit = null; render(); return; }
   if (ds.unbelong) { const n = byId(editing); if (n) { removeBelong(n, ds.unbelong); save(); render(); } return; }
   if (el.id === "nbCancel") { closeNewBox(); return; }
   if (ds.ctxnew) { openNewBox(el, "context"); return; }
@@ -1467,6 +1507,8 @@ document.addEventListener("submit", ev => {
     if (keep) { qa = { ...qa, keep: true, parent: $("#qaParent").value }; render(); $("#qaTitle").focus(); } else { qa = null; render(); } return; }
   if (ev.target.id === "addCtx") { ev.preventDefault(); const v = $("#newCtx").value.trim(); if (!v) return; state.contexts.push({ id: uid(), name: v }); save(); render(); return; }
   if (ev.target.id === "addGoal") { ev.preventDefault(); const v = $("#newGoal").value.trim(); if (!v) return; addNode("goal", v, $("#goalParent").value || null); toast("Goal added. Tap it to set a target date."); render(); return; }
+  if (ev.target.id === "addLib") { ev.preventDefault(); const t = $("#libTitle").value.trim(), u = $("#libLink").value.trim(); if (!t || !u) return toast("Add a name and a link");
+    state.library.push({ id: uid(), title: t, url: libUrl(u), note: $("#libNote").value.trim(), created: new Date().toISOString() }); save(); toast("Added " + t); render(); return; }
   if (ev.target.id === "addJournal") { ev.preventDefault(); const v = $("#jText").value.trim(); if (!v) return; state.journal.push({ id: uid(), at: nowStamp(), text: v }); save(); toast("Saved to your journal"); render(); return; }
   if (ev.target.id === "whoAdd") { ev.preventDefault(); const v = $("#whoNew").value.trim(); if (!v) return; state.who.blocks.push({ id: uid(), text: v }); state.who.updated = new Date().toISOString(); save(); render(); const n = $("#whoNew"); if (n) n.focus(); return; }
   if (ev.target.id === "addQuote") { ev.preventDefault(); const text = $("#qText").value.trim(); if (!text) return; const by = $("#qBy").value.trim();

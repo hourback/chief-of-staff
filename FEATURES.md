@@ -82,12 +82,17 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
 - Tap Edit to change or delete one. Search appears once you have more than 3.
 
+### 📚 Library 🧪 (from Jump in)
+- **Library**: hand-picked resources the app recommends (podcasts, channels, websites), each with a line on why.
+- **My library**: add your own links with a name and a note; edit or delete them. Links open in a new tab.
+
 ### 🌳 Life map ✅ (first draft: test and tweak)
 - Your life as a tree: **Sphere of life › Area › Goal › Project › Task**. Starter spheres suggested when empty.
 - \+ adds an item inside another. Tap an item to edit: name, kind, where it lives, due date, ☀ today, status, notes.
 - **Links** between any two items: *serves*, *is also part of*, *is blocked by*, *is waiting on*.
 - 🧪 A **task can belong to several projects**, all equal: its editor lists them under *Belongs to* (✕ removes one,
   *＋ Also add to…* adds another). The Life map shows it under each, and Today names them all. Decision record #21.
+- 🧪 **Impact**: a task that moves 2 or more projects forward shows ⚡ *N projects* on Today's list and in the map.
 - 🧪 **＋ New …** at the end of every pick list (project, goal, area, sphere, reminder category, context): a small box
   opens right there; *Create* makes it and picks it, so you never leave the screen you're on.
 - 🧪 Linking a **not filed** item to a place it could live (e.g. a task *is also part of* a project) files it there.
