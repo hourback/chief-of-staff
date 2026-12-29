@@ -582,7 +582,7 @@ function quoteNow() {
 function quoteCard() {
   const q = quoteNow(), nHidden = (state.settings.hiddenQuotes || []).length;
   return `<div class="card">${q ? `<blockquote class="quote"><p>“${esc(q.text)}”</p><footer>${q.by ? esc(q.by) : "Unknown"}${q.builtIn ? "" : " · one of your quotes"}</footer></blockquote>` : `<p class="note">No quotes to show. Add your own below.</p>`}
-    <div class="qacts"><button class="btn sm" id="qNext">↻ Another</button>${q && q.builtIn ? `<button class="btn sm" data-qhide="${q.id}">Hide this one</button>` : ""}<button class="btn sm" id="qMine" aria-expanded="${quotesOpen}">✎ My quotes (${state.quotes.length})</button></div>
+    <div class="qacts">${q ? `<button class="btn sm" id="qJournal">✍ Journal about this</button>` : ""}<button class="btn sm" id="qNext">↻ Another</button>${q && q.builtIn ? `<button class="btn sm" data-qhide="${q.id}">Hide this one</button>` : ""}<button class="btn sm" id="qMine" aria-expanded="${quotesOpen}">✎ My quotes (${state.quotes.length})</button></div>
     ${quotesOpen ? `<div style="margin-top:12px">
       <form id="addQuote" class="evform"><input type="text" id="qText" placeholder="A quote that helps you" aria-label="Quote" autocomplete="off"><input type="text" id="qBy" placeholder="Who said it (optional)" aria-label="Who said it" autocomplete="off" style="margin-top:6px"><div class="btns"><button class="btn primary" type="submit">Add quote</button></div></form>
       ${state.quotes.map(x => `<div class="myq"><div>“${esc(x.text)}”${x.by ? ` <span class="muted">· ${esc(x.by)}</span>` : ""}</div><button class="btn sm" data-qdel="${x.id}" aria-label="Delete quote">🗑</button></div>`).join("")}
@@ -1403,6 +1403,8 @@ document.addEventListener("click", ev => {
   if (ds.inapply) { decideInbox(ds.inapply, "applied"); return; }
   if (ds.inskip) { decideInbox(ds.inskip, "skipped"); return; }
   if (el.id === "inboxRefresh") { loadInbox(true); toast("Checking…"); return; }
+  if (el.id === "qJournal") { const q = quoteNow(); if (!q) return; tab = "journal"; jEdit = null; render(); scrollTo(0, 0); // the quote starts a new entry; nothing is saved until "Save entry"
+    const box = $("#jText"); box.value = `“${q.text}” (${q.by || "Unknown"})\n\n`; box.focus(); box.setSelectionRange(box.value.length, box.value.length); return; }
   if (el.id === "qNext") { quoteShift++; render(); return; }
   if (el.id === "qMine") { quotesOpen = !quotesOpen; render(); return; }
   if (ds.qhide) { state.settings.hiddenQuotes = [...new Set([...(state.settings.hiddenQuotes || []), ds.qhide])]; save(); toast("Hidden. You won't see that quote again."); render(); return; }

@@ -11,7 +11,7 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 
 ### ☀ Today ✅ (🧪 now the start page)
 - 🧪 **Start page**: the app always opens here. A greeting with the date, then a **quote** that stays the same all day.
-  *Another* shows the next one, *Hide this one* retires a built-in quote, *My quotes* lets you add your own
+  🧪 *Journal about this* starts a journal entry with the quote; *Another* shows the next one, *Hide this one* retires a built-in quote, *My quotes* lets you add your own
   (and show only yours). About 26 built-in quotes from historical figures, chosen for accurate wording.
 - 🧪 **Morning readings** (top of the start page): always start with **Who I am**, your own description of the
   person you are, in the present tense, written as **blocks** (one thought each, like cards): add, tap to edit,
