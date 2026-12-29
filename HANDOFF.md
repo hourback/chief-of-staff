@@ -87,6 +87,10 @@ affirmations, Beck Diet Solution tools.
   Reminders button): Who I am, reminder categories, plans; `readStep` 1 = reading Who I am. `#v-rem` and `#v-plans`
   open from there and keep Readings highlighted. `state.plans` [{id,title,text,created,updated?}] free-form.
   Import fills `who` only when this device's is empty; plans merge by id.
+- Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
+  agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
+  `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,
+  `applyOp` (safety copy `-before-inbox`), `settings.inboxDone` ids so nothing applies twice.
 - ⚙ Data shows "Storage used": the localStorage total for the whole website (chars × 2 bytes) against ~5 MB.
   Attachments (videos/links/PDFs on reminders) are planned; files would move to IndexedDB (see the decision record).
   Next (step 4): point the old Tally URL here, then archive the tally-ledger repo (keep Pages for the redirect).

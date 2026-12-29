@@ -81,6 +81,12 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Behaviors as CSV, for spreadsheets.
 - 🧪 **Storage used**: how much of the phone's ~5 MB for this website the app uses, safety copies included.
 
+## 📥 Inbox 🧪 (on the start page when something is waiting)
+- A helper you trust (for example an AI assistant) can **suggest** a project with tasks, or a task, through the cloud.
+- You see each suggestion in plain words, choose where it goes (its suggestion, not filed, or any sphere/area/goal/
+  project), then **Apply** or **Skip**. Safety copy first; never deletes; never applied twice.
+- Needs cloud backup sign-in. Format: `INBOX.md`. For AI helpers: `AI-STARTER.md`.
+
 ## ⓘ About (button at the top right) 🧪
 - What the app is, its founding line ("It guides you, but you always hold the keys."), version and data format.
 - Privacy in one line, **Report a bug / Suggest a feature** (GitHub issues), who made it, and links to the docs.
