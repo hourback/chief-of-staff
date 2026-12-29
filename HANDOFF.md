@@ -75,6 +75,12 @@ affirmations, Beck Diet Solution tools.
   Import from Quick Event Logger CSV (no header: "Mon D YYYY,h:mm AM,Dow[,count,"note",]"; event name from the
   file name), preview first, de-duplicated by time + name. ~180 bytes per imported event: if events grow past a few
   tens of thousands, move them to IndexedDB.
+- Start page (data v7): the app always opens on Today (`tab = "today"` after the saved UI is read). Built-in quotes
+  are the `QUOTES` array (stable ids q1…; add new ones at the end, only with well-documented wording/source);
+  the user's own are `state.quotes` [{id,text,by?,created}]; `settings.hiddenQuotes` (ids) and
+  `settings.myQuotesOnly`. Quote of the day = day number mod pool size, + "Another" offset (not saved).
+  "Jump in" card = quick links. ⓘ About page reads the `ABOUT` object (version, maker, links, repo): a copy of the
+  app run by someone else edits only that block. No owner-specific code elsewhere.
 - ⚙ Data shows "Storage used": the localStorage total for the whole website (chars × 2 bytes) against ~5 MB.
   Attachments (videos/links/PDFs on reminders) are planned; files would move to IndexedDB (see the decision record).
   Next (step 4): point the old Tally URL here, then archive the tally-ledger repo (keep Pages for the redirect).
