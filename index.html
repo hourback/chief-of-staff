@@ -295,6 +295,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .gear.qadd{color:var(--ink);font-weight:600}
 .libitem{display:block;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .librow{display:flex;align-items:center;gap:8px}.librow .libitem{flex:1}
+.gear.dot{position:relative}.gear.dot::after{content:"";position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#d93025;border:2px solid var(--surface)}
 .cchips{display:flex;flex-wrap:wrap;gap:6px}
 .cchips .ctxnew{border-style:dashed}
 .newbox{margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
@@ -311,7 +312,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear qadd" id="quickAdd" aria-label="Add a task" title="Add a task">＋ Task</button><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
+  <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear qadd" id="quickAdd" aria-label="Add a task" title="Add a task">＋ Task</button><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" id="dataBtn" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
   <section class="view" id="v-today"></section>
   <section class="view" id="v-beh" hidden></section>
   <section class="view" id="v-projects" hidden></section>
@@ -738,8 +739,11 @@ async function loadInbox(force) {
   if (!force && Date.now() - inboxLoaded < 60000) return; inboxLoaded = Date.now();
   try { const rows = await B.inboxPending(); if (!rows) return; const done = new Set(state.settings.inboxDone || []);
     inboxItems = rows.filter(r => !done.has(r.id)); inboxErr = ""; } catch (e) { inboxErr = e.message || "Couldn't check the inbox."; }
-  if (tab === "today" || tab === "inbox") render();
+  inboxDot(); if (tab === "today" || tab === "inbox" || tab === "data") render();
 }
+// A red dot on ⚙ Data while suggestions wait in the inbox, so they're noticed from any screen.
+function inboxDot() { const b = $("#dataBtn"); if (!b) return; const n = inboxItems.length; b.classList.toggle("dot", n > 0);
+  b.setAttribute("aria-label", n ? `Your data, ${n} inbox suggestion${n === 1 ? "" : "s"} waiting` : "Your data"); }
 function inboxCard() {
   if (!inboxItems.length) return "";
   return `<div class="card mr"><h2>📥 Inbox</h2><p class="note">${inboxItems.length} suggested change${inboxItems.length === 1 ? "" : "s"} waiting for you. Nothing changes until you say so.</p><button class="btn primary" data-tab="inbox">Review</button></div>`;
@@ -1185,7 +1189,7 @@ function storageLine() {
 function renderData() {
   const B = window.Behaviors;
   const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes · ${state.plans.length} plans · ${state.journal.length} journal entries · ${state.log.length} history lines`;
-  $("#v-data").innerHTML = `
+  $("#v-data").innerHTML = inboxCard() + `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
       <p class="note">One file holds the whole app, Behaviors included. The CSV is only for spreadsheets.</p>
@@ -1319,6 +1323,7 @@ function renderSheet() {
 }
 
 function render() {
+  inboxDot();
   const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
   ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library"].forEach(v => $("#v-" + v).hidden = v !== tab);

@@ -112,6 +112,7 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - A helper you trust (for example an AI assistant) can **suggest** a project with tasks, or a task, through the cloud.
 - You see each suggestion in plain words, choose where it goes (its suggestion, not filed, or any sphere/area/goal/
   project), then **Apply** or **Skip**. Safety copy first; never deletes; never applied twice.
+- 🧪 A **red dot on ⚙ Data** shows on every screen while suggestions wait; the Data page shows the inbox card too.
 - Needs cloud backup sign-in. Format: `INBOX.md`. For AI helpers: `AI-STARTER.md`.
 
 ## ⓘ About (button at the top right) 🧪
