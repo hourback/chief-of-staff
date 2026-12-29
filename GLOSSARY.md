@@ -56,6 +56,13 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Who I am** *(Approved, Dec 26: present tense on purpose, who I am now, not a far-off future self)* | Your own description of the person you are becoming, written in the present tense. Built in; read first every morning. | Reminder |
 | **Morning readings** *(Proposed)* | What you read each morning: Who I am first, then any reminders you choose. | |
 | **Plan** *(Proposed)* | One short page for a hard situation: what you do, step by step. Reached quickly, not part of the morning. | Project |
+| **Context** *(Proposed)* | Where or how you can do a task: Home, Town, Calls, Computer, Errands, or your own. A task with none can be done anywhere. | Category (reminders), Tag (events) |
+| **Where am I?** *(Proposed)* | The chips on Today's list that show only what you can do in your current context. | |
+| **Journal** *(Proposed)* | Free writing, dated and timed. Not scored, not an event. | Event, Plan |
+| **Belongs to** *(Proposed)* | Where an item sits in the life map, shown as a full path once chosen; pick lists show just names, grouped by kind. A task can belong to several projects, all equal. | Link |
+| **Impact** *(Proposed)* | How much a task moves your life forward: for now, how many projects it helps at once (⚡). | Priority |
+| **Library** *(Proposed)* | Hand-picked outside resources (podcasts, channels, websites). **My library** holds your own links. | Reminders, Plans |
+| **History** *(Proposed)* | The app's dated record of what you did, kept for looking back. | Event |
 | **Jump in** *(Proposed)* | The start page's quick buttons to the things you most often begin with. | |
 | **On today's list (☀)** | You picked this item for today. | Due |
 | **Due** | The date a task or project must be done by. On or after that date it shows in Today. | Target date |
