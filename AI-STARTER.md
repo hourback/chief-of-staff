@@ -24,8 +24,10 @@ whole app: `nodes` (spheres, areas, goals, projects, tasks, each with `id`, `kin
 - Use their words. Short titles that start with a verb ("Call…", "Write…"). A handful of small, doable tasks beats a long list.
 - Put the "why" in `notes` and one friendly line in `message`.
 - Don't invent due dates; add one only when there's a real deadline.
+- Things to raise with someone (a doctor, a counselor, a friend) go to **People** with `add_person` and `agenda` items,
+  not as tasks. Use the name already in `people` if they're there.
 - Never suggest text for their personal writing (such as *Who I am*): those words are always theirs.
 
 ## After sending
-Tell the person it's waiting in their 📥 Inbox on the start page. You can check `status` later to see what they
+Tell the person it's waiting in their 📥 Inbox on the start page (a red dot shows on ⚙ Data). You can check `status` later to see what they
 applied or skipped, and learn from it.
