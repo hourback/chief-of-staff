@@ -819,14 +819,10 @@ function renderToday() {
   const list = live.filter(n => isToday(n) && fits(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
     .sort((a, b) => (a.status === "done") - (b.status === "done") || (a.due || "9").localeCompare(b.due || "9"));
   const left = list.filter(n => n.status === "open").length, done = list.length - left;
-  const row = n => `<div class="trow ${n.status === "done" ? "done" : ""}">
-      <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
-      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)}${impactChip(n)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${(n.ctx || []).map(c => `<span class="ctxchip">${esc(ctxName(c))}</span>`).join("")} ${esc(why(n)) || "not filed yet"}</div></button>
-      <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
   $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       <div class="cchips" style="margin:8px 0 4px"><span class="label" style="align-self:center">Where am I?</span><button data-where="" aria-pressed="${!where}">Anywhere</button>${state.contexts.map(c => `<button data-where="${c.id}" aria-pressed="${where === c.id}">${esc(c.name)}</button>`).join("")}</div>
-      ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">${where ? "Nothing for here on today's list." : "Nothing on today's list yet. Tap ＋ Task at the top, or ☀ on any task."}</div>`}
+      ${list.length ? `<div>${list.map(n => taskRow(n, t)).join("")}</div>` : `<div class="empty">${where ? "Nothing for here on today's list." : "Nothing on today's list yet. Tap ＋ Task at the top, or ☀ on any task."}</div>`}
       <details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:.88rem">Edit contexts</summary>
         ${state.contexts.map(c => `<div class="addrow" style="margin-top:6px"><input data-ctxname="${c.id}" value="${esc(c.name)}" aria-label="Context name"><button class="btn sm" data-ctxdel="${c.id}" aria-label="Delete context">🗑</button></div>`).join("")}
         <form class="addrow" id="addCtx" style="margin-top:6px"><input id="newCtx" placeholder="New context, e.g. 🚌 On the bus" autocomplete="off" aria-label="New context"><button class="btn sm" type="submit">Add</button></form></details></div>
@@ -861,7 +857,27 @@ function renderAbout() {
       <li><a href="${ABOUT.repo}" target="_blank" rel="noopener">Source code</a></li></ul></div>`;
 }
 
-let projView = "projects";
+const taskRow = (n, t) => `<div class="trow ${n.status === "done" ? "done" : ""}">
+      <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
+      <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)}${impactChip(n)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${(n.ctx || []).map(c => `<span class="ctxchip">${esc(ctxName(c))}</span>`).join("")} ${esc(why(n)) || "not filed yet"}</div></button>
+      <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
+let projView = "projects", taskQuery = "";
+// Every open task in one place, highest impact first, then by due date.
+function renderTasks() {
+  const t = todayKey(), where = state.settings.where || null, q = taskQuery.toLowerCase();
+  const fits = n => !where || !(n.ctx && n.ctx.length) || n.ctx.includes(where);
+  const all = state.nodes.filter(n => n.kind === "task" && n.status !== "archived");
+  const open = all.filter(n => n.status === "open" && fits(n) && (!q || n.title.toLowerCase().includes(q) || why(n).toLowerCase().includes(q)))
+    .sort((a, b) => impact(b) - impact(a) || (a.due || "9").localeCompare(b.due || "9") || a.title.localeCompare(b.title));
+  const done = all.filter(n => n.status === "done").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
+  $("#v-projects").innerHTML = projSeg() + `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Tasks</h2><span class="label">${all.filter(n => n.status === "open").length} open</span></div>
+    <div class="btns" style="margin-top:6px"><button class="btn sm primary" id="tasksAdd">＋ Task</button></div>
+    ${all.length > 5 ? `<div class="evform" style="margin-top:8px"><input type="search" id="taskSearch" placeholder="Search tasks" aria-label="Search tasks" value="${esc(taskQuery)}"></div>` : ""}
+    <div class="cchips" style="margin:8px 0 4px"><span class="label" style="align-self:center">Where am I?</span><button data-where="" aria-pressed="${!where}">Anywhere</button>${state.contexts.map(c => `<button data-where="${c.id}" aria-pressed="${where === c.id}">${esc(c.name)}</button>`).join("")}</div>
+    ${open.length ? `<div>${open.map(n => taskRow(n, t)).join("")}</div>` : `<div class="empty">${all.length ? "No open task matches." : "No tasks yet. Tap ＋ Task."}</div>`}
+    ${done.length ? `<details style="margin-top:8px"><summary>Done (${done.length})</summary>${done.slice(0, 50).map(n => taskRow(n, t)).join("")}</details>` : ""}</div>
+    <p class="note">Highest impact first (⚡ = helps several projects), then by due date. ☀ puts a task on today's list.</p>`;
+}
 function renderGoals() {
   const goals = state.nodes.filter(n => n.kind === "goal" && n.status === "open").sort((a, b) => (a.due || "9").localeCompare(b.due || "9") || a.title.localeCompare(b.title));
   const done = state.nodes.filter(n => n.kind === "goal" && n.status === "done");
@@ -874,9 +890,10 @@ function renderGoals() {
     ${done.length ? `<details><summary>Reached (${done.length})</summary>${done.map(g => `<div class="grow"><button class="t" data-edit="${g.id}">✓ ${esc(g.title)}</button></div>`).join("")}</details>` : ""}</div>
     <p class="note">Projects move goals forward. Tap "+ Project" to start one under a goal.</p>`;
 }
-const projSeg = () => `<div class="seg" role="group" aria-label="Projects or goals" style="margin:12px 0"><button data-projview="projects" aria-pressed="${projView === "projects"}">🗂 Projects</button><button data-projview="goals" aria-pressed="${projView === "goals"}">🎯 Goals</button></div>`;
+const projSeg = () => `<div class="seg" role="group" aria-label="Projects or goals" style="margin:12px 0"><button data-projview="projects" aria-pressed="${projView === "projects"}">🗂 Projects</button><button data-projview="goals" aria-pressed="${projView === "goals"}">🎯 Goals</button><button data-projview="tasks" aria-pressed="${projView === "tasks"}">☑ Tasks</button></div>`;
 function renderProjects() {
   if (projView === "goals") return renderGoals();
+  if (projView === "tasks") return renderTasks();
   const list = openProjects(), t = todayKey();
   const done = state.nodes.filter(n => n.kind === "project" && n.status === "done").sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || ""));
   const row = (n, i) => `<div class="prow">
@@ -1361,6 +1378,7 @@ document.addEventListener("click", ev => {
   if (ds.where !== undefined) { state.settings.where = ds.where || null; save(); render(); return; }
   if (ds.fileunder) { const n = byId(ds.fileunder), to = byId(ds.to); if (n && canParent(n, to)) { n.parent = to.id; state.links = state.links.filter(l => !(l.from === n.id && l.to === to.id)); save(); toast("Filed under " + pathOf(to)); render(); } return; }
   if (ds.ctxdel) { const id = ds.ctxdel; state.contexts = state.contexts.filter(c => c.id !== id); state.nodes.forEach(n => { if (n.ctx) { n.ctx = n.ctx.filter(x => x !== id); if (!n.ctx.length) delete n.ctx; } }); if (state.settings.where === id) state.settings.where = null; save(); toast("Context deleted (tasks keep everything else)"); render(); return; }
+  if (el.id === "tasksAdd") { $("#quickAdd").click(); return; }
   if (ds.projview) { projView = ds.projview; render(); return; }
   if (ds.jedit) { jEdit = ds.jedit; confirmDel = false; render(); return; }
   if (ds.jcancel !== undefined) { jEdit = null; confirmDel = false; render(); return; }
@@ -1537,6 +1555,7 @@ document.addEventListener("submit", ev => {
 document.addEventListener("input", ev => {
   if (ev.target.dataset && ev.target.dataset.qelname !== undefined && qel) { qel.files[+ev.target.dataset.qelname].name = ev.target.value; return; }
   if (ev.target.dataset && ev.target.dataset.qeltags !== undefined && qel) { qel.files[+ev.target.dataset.qeltags].tags = ev.target.value; return; }
+  if (ev.target.id === "taskSearch") { taskQuery = ev.target.value; renderTasks(); const n = $("#taskSearch"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }
   if (ev.target.id === "jSearch") { jQuery = ev.target.value; renderJournal(); const n = $("#jSearch"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }
   if (ev.target.dataset && ev.target.dataset.ctxname) { const c = state.contexts.find(x => x.id === ev.target.dataset.ctxname); if (c && ev.target.value.trim()) { c.name = ev.target.value.trim(); save(); } return; }
   if (ev.target.id === "planSearch") { planQuery = ev.target.value; const f = document.activeElement; renderPlans(); const n = $("#planSearch"); if (n && f && f.id === "planSearch") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }

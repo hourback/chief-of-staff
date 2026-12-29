@@ -53,7 +53,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
 - ⤒ move to top · ↑ / ↓ nudge · ✓ done (Done list, reopen) · tap a name to file it in the Life map.
-- 🧪 A switch at the top: **Projects | Goals**. Goals: add a goal and say what it belongs to, see how many projects
+- 🧪 A switch at the top: **Projects | Goals | Tasks**. Tasks: every open task in one list, highest impact first, then due
+  date; search, Where am I? filter, ＋ Task, done ones folded.
+- 🧪 (Goals) Goals: add a goal and say what it belongs to, see how many projects
   and tasks serve it, and **+ Project** starts a project under it.
 - 🧪 Every editor shows **Belongs to** with full paths (Home › Move), and tasks get context chips there too.
 
