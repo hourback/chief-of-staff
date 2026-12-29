@@ -908,7 +908,7 @@ function renderTree() {
   const starters = ["Health", "Recovery", "Money", "Home", "Work & purpose", "Relationships", "Growth & learning", "Fun & creativity"]
     .filter(s => !spheres.some(x => x.title.toLowerCase() === s.toLowerCase()));
   $("#v-tree").innerHTML = `
-    <div class="card"><h2>Life map</h2>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Life map</h2>${spheres.length ? `<button class="btn sm" id="treeAll">${state.nodes.some(n => n.kind !== "task" && treeKids(n.id).length && !open.has(n.id)) ? "Show everything" : "Fold up"}</button>` : ""}</div>
       ${spheres.length ? `<ul class="tree">${spheres.map(item).join("")}</ul>` : `<p class="note">Start with your <b>spheres of life</b>: the big parts of life everything else hangs from. Tap a suggestion or add your own.</p>`}
       ${spheres.length < 10 && starters.length ? `<div class="starter">${starters.map(s => `<button data-starter="${esc(s)}">+ ${esc(s)}</button>`).join("")}</div>` : ""}
       <div class="btns"><button class="btn sm" data-addto="" data-kind="sphere">+ New sphere</button></div></div>
@@ -1375,6 +1375,8 @@ document.addEventListener("click", ev => {
   if (ds.qhide) { state.settings.hiddenQuotes = [...new Set([...(state.settings.hiddenQuotes || []), ds.qhide])]; save(); toast("Hidden. You won't see that quote again."); render(); return; }
   if (el.id === "qUnhide") { state.settings.hiddenQuotes = []; save(); toast("Hidden quotes are back"); render(); return; }
   if (ds.qdel) { state.quotes = state.quotes.filter(q => q.id !== ds.qdel); if (!state.quotes.length) state.settings.myQuotesOnly = false; save(); toast("Quote deleted"); render(); return; }
+  if (el.id === "treeAll") { const all = state.nodes.filter(n => n.kind !== "task" && treeKids(n.id).length);
+    if (all.some(n => !open.has(n.id))) all.forEach(n => open.add(n.id)); else open.clear(); saveUi(); render(); return; }
   if (ds.tw) { open.has(ds.tw) ? open.delete(ds.tw) : open.add(ds.tw); saveUi(); render(); return; }
   if (ds.edit) { editing = ds.edit; confirmDel = false; render(); $("#panel").scrollTop = 0; return; }
   if (ds.starter) { addNode("sphere", ds.starter, null); toast(`Added ${ds.starter}`); render(); return; }
