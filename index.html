@@ -274,6 +274,23 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .about a{color:var(--accent)}
 .about ul{margin:6px 0 0;padding-left:20px}
 .about li{margin:4px 0}
+.mr{display:flex;flex-direction:column;gap:8px}
+.mr .btn.primary{height:56px;font-size:1.05rem}
+.whoedit{width:100%;min-height:260px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px;resize:vertical;font:inherit}
+.prow2{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.prow2:first-child{border-top:0}
+.prow2 .t{flex:1;text-align:left;border:0;background:none;padding:0;font-weight:600;color:var(--ink)}
+.wblock{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px;margin-top:8px}
+.wblock.dragging{opacity:.6;border-color:var(--accent)}
+.whandle{cursor:grab;touch-action:none;user-select:none;color:var(--muted);font-size:1.2rem;padding:2px 4px;line-height:1}
+.wtext{flex:1;text-align:left;border:0;background:none;padding:0;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.wacts{display:flex;flex-direction:column;gap:4px}
+.wacts button{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:34px;height:30px;color:var(--ink)}
+.wacts button:disabled{opacity:.35}
+.wblock>.whoedit{flex:1}
+.wblock:has(#whoEditText){flex-direction:column;align-items:stretch}
+.wread p{font-family:var(--display);font-size:1.3rem;line-height:1.45;margin:0 0 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wread p:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -288,6 +305,8 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-ev" hidden></section>
   <section class="view" id="v-data" hidden></section>
   <section class="view about" id="v-about" hidden></section>
+  <section class="view" id="v-read" hidden></section>
+  <section class="view" id="v-plans" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -295,7 +314,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <button data-tab="ev" aria-selected="false"><span class="i">📝</span>Events</button>
   <button data-tab="projects" aria-selected="false"><span class="i">🗂</span>Projects</button>
   <button data-tab="people" aria-selected="false"><span class="i">👥</span>People</button>
-  <button data-tab="rem" aria-selected="false"><span class="i">💡</span>Reminders</button>
+  <button data-tab="read" aria-selected="false"><span class="i">📖</span>Readings</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
 </div></nav>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
@@ -339,12 +358,21 @@ const rank = k => KINDS.indexOf(k);
 // v6: events:[{id, at:"YYYY-MM-DDTHH:MM" (local time), text, tags:[...], n? (count, when more than 1), note?, src? ("qel" = imported from Quick Event Logger), created? (not on imports)}]. No scores, ever.
 // v7: quotes:[{id, text, by?, created}] (your own quotes; the built-in ones live in the code).
 //     settings.hiddenQuotes: [built-in quote ids you hid], settings.myQuotesOnly: true|false.
-const DATA_V = 7;
+// v8: who:{blocks:[{id,text}], updated?, readOn?: "YYYY-MM-DD"} (the built-in "Who I am" reading: short blocks in
+//     reading order, always the user's own words),
+//     plans:[{id, title, text, created, updated?}] (free-form, one per situation).
+const DATA_V = 8;
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }) };
+  5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }) };
+// "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
+function whoNorm(w) {
+  w = w || {}; if (Array.isArray(w.blocks)) return w;
+  const blocks = String(w.text || "").split(/\n\s*\n/).map(t => t.trim()).filter(Boolean).map(text => ({ id: uid(), text }));
+  const { text, ...rest } = w; return { ...rest, blocks };
+}
 let tooNew = false, memoryOnly = false;
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -359,9 +387,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -519,7 +547,96 @@ function jumpCard() {
     ${nRead ? b(`data-readcat="${cat || "all"}"`, "💡", "Read reminders", `${nRead} ${pin && cat ? "in " + esc(pin.name) : "waiting"}`) : b('data-tab="rem"', "💡", "Reminders", "Add a few to read")}
     ${b('data-tab="projects"', "🗂", "Top project", top ? esc(top.title) : "No projects yet")}
     ${b('data-tab="people"', "👥", "People", agenda ? `${agenda} agenda item${agenda === 1 ? "" : "s"}` : "No open agenda items")}
+    ${b('data-tab="plans"', "🧭", "Plans", state.plans.length ? `${state.plans.length} ready` : "One per hard situation")}
     ${b('data-tab="tree"', "🌳", "Life map", "The big picture")}</div></div>`;
+}
+// ---------- morning readings + plans ----------
+// Opinionated on purpose: "Who I am" is built in and always read first. The app never writes its words.
+const WHO_NAME = "Who I am";
+let whoBlockEditing = null, whoEditing = false, readStep = 0 /* 0 = the Readings page, 1 = reading Who I am */, planOpen = null, planEditing = null, planQuery = "";
+const whoHas = () => state.who.blocks.length > 0;
+const readToday = () => state.who.readOn === todayKey();
+function morningCard() {
+  if (!whoHas()) return `<div class="card mr"><h2>Morning readings</h2><p class="note">Start with <b>${WHO_NAME}</b>: the person you are becoming, written as if it's already true. It's read first every morning.</p><button class="btn primary" data-tab="read" data-whonew="1">✍️ Write ${WHO_NAME}</button></div>`;
+  if (!readToday()) return `<div class="card mr"><h2>Morning readings</h2><button class="btn primary" data-tab="read" data-readwho="1">☀ Start with ${WHO_NAME}</button><p class="note">A few minutes that set the tone for the day.</p></div>`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>✓ Morning readings done today</span><button class="btn sm" data-tab="read" data-readwho="1">Read again</button></div></div>`;
+}
+function renderRead() {
+  if (whoEditing) {
+    const bl = state.who.blocks;
+    $("#v-read").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><button class="btn sm primary" id="whoDoneEdit">Done</button></div>
+      <p class="note">The person you are, <b>in the present tense</b>: how you act, think, treat people and handle hard moments. One thought per block, for example "I am steady. When someone asks me for something I'm not comfortable with, I say no calmly." Drag ⠿ (or use ↑ ↓) to set the reading order. Your own words; nobody else writes this for you.</p>
+      <div id="whoList">${bl.map((x, i) => whoBlockEdit(x, i, bl.length)).join("")}</div>
+      <form id="whoAdd" class="evform" style="margin-top:10px"><textarea id="whoNew" class="whoedit" style="min-height:80px" placeholder="I am…" aria-label="New block"></textarea><div class="btns"><button class="btn primary" type="submit">+ Add block</button></div></form></div>`;
+    return;
+  }
+  if (readStep === 1 && whoHas()) {
+    $("#v-read").innerHTML = `<div class="card reader"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label">${WHO_NAME}</span><button class="btn sm" id="whoEdit">Edit</button></div>
+      <div class="wread">${state.who.blocks.map(b => `<p>${esc(b.text)}</p>`).join("")}</div>
+      <div class="btns"><button class="btn primary" id="whoDone">I've read it ✓</button></div></div>`;
+    return;
+  }
+  // The Readings page: one doorway to everything you read. Who I am first, then reminders, then plans.
+  const cats = state.categories.map(c => ({ c, n: readingQueue(c.id).length })).filter(x => x.n), all = readingQueue(null).length;
+  const plans = state.plans.slice().sort((a, b) => (b.updated || b.created || "").localeCompare(a.updated || a.created || "")).slice(0, 5);
+  $("#v-read").innerHTML = `
+    <div class="card mr"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${WHO_NAME}</h2><span class="label">${!whoHas() ? "not written yet" : readToday() ? "✓ read today" : "not read today"}</span></div>
+      ${whoHas() ? `<button class="btn primary" id="whoRead">${readToday() ? "Read again" : "☀ Read it now"}</button>` : `<p class="note">The person you are becoming, in your own words. Read first every morning.</p><button class="btn primary" id="whoEdit">✍️ Write it</button>`}</div>
+    <div class="card mr"><h2>Reminders</h2>
+      ${cats.map(x => `<button class="btn" data-readcat="${x.c.id}">${esc(x.c.name)} (${x.n})</button>`).join("")}
+      ${all ? `<button class="btn" data-readcat="all">All reminders (${all})</button>` : `<p class="note">No reminders to read yet.</p>`}
+      <button class="btn sm" data-tab="rem">Add or change reminders</button></div>
+    <div class="card mr"><h2>Plans</h2><p class="note">One page for each hard situation.</p>
+      ${plans.map(x => `<button class="btn" data-planopen="${x.id}" style="text-align:left">🧭 ${esc(x.title)}</button>`).join("")}
+      <button class="btn sm" data-tab="plans">${state.plans.length ? `All plans (${state.plans.length})` : "+ Write your first plan"}</button></div>`;
+}
+function whoBlockEdit(x, i, n) {
+  if (whoBlockEditing === x.id) return `<div class="wblock"><textarea class="whoedit" id="whoEditText" style="min-height:90px" aria-label="Edit block">${esc(x.text)}</textarea>
+    <div class="btns"><button class="btn sm primary" data-whosave="${x.id}">Save</button><button class="btn sm" data-whocancel>Cancel</button>${confirmDel === "wb" + x.id ? `<button class="btn sm danger" data-whodelyes="${x.id}">Delete</button>` : `<button class="btn sm danger" data-whodel="${x.id}">Delete…</button>`}</div></div>`;
+  return `<div class="wblock" data-wid="${x.id}"><span class="whandle" aria-hidden="true" title="Drag to reorder">⠿</span><button class="wtext" data-whoedit="${x.id}" aria-label="Edit this block">${esc(x.text)}</button>
+    <div class="wacts"><button data-whoup="${x.id}" ${i === 0 ? "disabled" : ""} aria-label="Move up">↑</button><button data-whodown="${x.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Move down">↓</button></div></div>`;
+}
+// Drag a block by its ⠿ handle (mouse or finger). On drop the block takes the place it was dragged to.
+let whoDrag = null;
+document.addEventListener("pointerdown", ev => {
+  const h = ev.target.closest && ev.target.closest(".whandle"); if (!h) return;
+  const row = h.closest(".wblock"); whoDrag = { id: row.dataset.wid, row }; row.classList.add("dragging"); ev.preventDefault();
+});
+document.addEventListener("pointermove", ev => {
+  if (!whoDrag) return; ev.preventDefault();
+  const over = document.elementFromPoint(ev.clientX, ev.clientY), target = over && over.closest && over.closest("#whoList .wblock");
+  if (!target || target === whoDrag.row) return;
+  const r = target.getBoundingClientRect(), list = $("#whoList");
+  list.insertBefore(whoDrag.row, ev.clientY < r.top + r.height / 2 ? target : target.nextSibling);
+}, { passive: false });
+document.addEventListener("pointerup", () => {
+  if (!whoDrag) return; const order = [...document.querySelectorAll("#whoList .wblock")].map(r => r.dataset.wid);
+  const byIdW = Object.fromEntries(state.who.blocks.map(b => [b.id, b]));
+  const next = order.map(id => byIdW[id]).filter(Boolean); whoDrag = null;
+  if (next.length === state.who.blocks.length && next.some((b, i) => b !== state.who.blocks[i])) { state.who.blocks = next; state.who.updated = new Date().toISOString(); save(); }
+  render();
+});
+function renderPlans() {
+  const p = planOpen && state.plans.find(x => x.id === planOpen);
+  if (planEditing) {
+    const e = planEditing === "new" ? { title: "", text: "" } : state.plans.find(x => x.id === planEditing) || { title: "", text: "" };
+    $("#v-plans").innerHTML = `<div class="card evform"><h2>${planEditing === "new" ? "New plan" : "Edit plan"}</h2>
+      <input type="text" id="planTitle" placeholder="The situation (e.g. A housemate picks a fight)" aria-label="Situation" value="${esc(e.title)}" autocomplete="off">
+      <textarea class="whoedit" id="planText" aria-label="Plan" placeholder="What I do, step by step" style="margin-top:8px">${esc(e.text)}</textarea>
+      <div class="btns"><button class="btn primary" id="planSave">Save</button><button class="btn" id="planCancel">Cancel</button>
+      ${planEditing !== "new" ? (confirmDel === "plan" ? `<button class="btn danger" id="planDelYes">Delete</button>` : `<button class="btn danger" id="planDel">Delete…</button>`) : ""}</div></div>`;
+    return;
+  }
+  if (p) {
+    $("#v-plans").innerHTML = `<div class="card reader"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="btn sm" id="planBack">‹ All plans</button><button class="btn sm" data-planedit="${p.id}">Edit</button></div>
+      <h2>${esc(p.title)}</h2><div class="big">${esc(p.text) || '<span class="muted">No steps yet. Tap Edit.</span>'}</div></div>`;
+    return;
+  }
+  const q = planQuery.toLowerCase(), list = state.plans.filter(x => !q || (x.title + " " + x.text).toLowerCase().includes(q)).sort((a, b) => a.title.localeCompare(b.title));
+  $("#v-plans").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Plans</h2><button class="btn sm primary" id="planNew">+ New plan</button></div>
+    <p class="note">One short page for each hard situation, ready when you're in it or about to walk into it.</p>
+    ${state.plans.length > 5 ? `<div class="evform"><input type="search" id="planSearch" placeholder="Find a plan" aria-label="Find a plan" value="${esc(planQuery)}"></div>` : ""}
+    <div id="planList">${list.length ? list.map(x => `<div class="prow2"><button class="t" data-planopen="${x.id}">${esc(x.title)}</button></div>`).join("") : `<div class="empty">${state.plans.length ? "No plan matches." : "No plans yet. Add one for a situation that often throws you."}</div>`}</div></div>`;
 }
 function hello() {
   const d = new Date(), h = d.getHours();
@@ -537,7 +654,7 @@ function renderToday() {
       <button class="check ${n.status === "done" ? "on" : ""}" data-done="${n.id}" aria-label="Mark ${esc(n.title)} ${n.status === "done" ? "not done" : "done"}">${n.status === "done" ? "✓" : ""}</button>
       <button class="t" data-edit="${n.id}"><div class="tt">${esc(n.title)} ${n.due && n.due < t && n.status === "open" ? `<span class="chip" style="color:var(--neg)">due ${n.due.slice(5)}</span>` : ""}</div><div class="why">${esc(why(n)) || "not filed yet"}</div></button>
       <button class="sun ${n.today ? "on" : ""}" data-sun="${n.id}" aria-label="Today flag">☀</button></div>`;
-  $("#v-today").innerHTML = hello() + quoteCard() + jumpCard() + `
+  $("#v-today").innerHTML = hello() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       ${list.length ? `<div>${list.map(row).join("")}</div>` : `<div class="empty">Nothing on today's list. In the Life map, tap ☀ on a task to bring it here, or give it a due date.</div>`}</div>
     <p class="note">Every item shows <b>why</b> it matters: the sphere, area, goal or project it belongs to.</p>`;
@@ -856,7 +973,7 @@ function storageLine() {
 }
 function renderData() {
   const B = window.Behaviors;
-  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes`;
+  const counts = KINDS.map(k => `${state.nodes.filter(n => n.kind === k).length} ${k}s`).join(" · ") + ` · ${state.people.length} people · ${state.agenda.length} agenda items · ${state.reminders.length} reminders · ${state.categories.length} categories · ${state.events.length} events · ${state.quotes.length} quotes · ${state.plans.length} plans`;
   $("#v-data").innerHTML = `
     <div class="card"><h2>Your data</h2><p class="note">${counts}. ${state.links.length} extra links.${B ? ` ${B.summary()}.` : ""} Everything lives on this device.</p>
       <div class="btns"><button class="btn" id="exportBtn">Export backup (everything)</button>${B ? `<button class="btn sm" id="exportCsv">Behaviors as CSV</button>` : ""}</div>
@@ -879,6 +996,8 @@ function cosImport(j) {
   for (const c of j.categories || []) if (c && c.id && c.name && !cById(c.id)) state.categories.push(c);
   for (const e of j.events || []) if (e && e.id && e.text && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.at || "") && !state.events.some(x => x.id === e.id)) { state.events.push(e); added++; }
   for (const r of j.reminders || []) if (r && r.id && !rById(r.id)) { if (r.sit === "going") { delete r.sit; r.cat = r.cat || "going"; if (!cById("going")) state.categories.push(STARTER_CAT()); } state.reminders.push(r); added++; }
+  if (j.who && !whoHas()) { const w = whoNorm({ ...j.who }); if (w.blocks.length) { state.who = w; added++; } }
+  for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
   for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
   normalizeRank(); normalizePri(); save();
   return `Imported ${added} Chief of Staff item${added === 1 ? "" : "s"}.`;
@@ -918,9 +1037,10 @@ function renderSheet() {
 }
 
 function render() {
-  document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else renderData();
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab; // Reminders and Plans live inside Readings
+  document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -944,7 +1064,29 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.tagName === "A") ev.preventDefault();
-  if (ds.tab) { tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (ds.tab) { if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (el.id === "whoDoneEdit") { whoEditing = false; whoBlockEditing = null; confirmDel = false; readStep = whoHas() ? 1 : 0; render(); scrollTo(0, 0); return; }
+  if (ds.whoedit) { whoBlockEditing = ds.whoedit; confirmDel = false; render(); const t = $("#whoEditText"); if (t) t.focus(); return; }
+  if (ds.whocancel !== undefined) { whoBlockEditing = null; confirmDel = false; render(); return; }
+  if (ds.whosave) { const v = $("#whoEditText").value.trim(); const x = state.who.blocks.find(b => b.id === ds.whosave); if (x && v) { x.text = v; state.who.updated = new Date().toISOString(); save(); } whoBlockEditing = null; render(); return; }
+  if (ds.whodel) { confirmDel = "wb" + ds.whodel; render(); return; }
+  if (ds.whodelyes) { state.who.blocks = state.who.blocks.filter(b => b.id !== ds.whodelyes); whoBlockEditing = null; confirmDel = false; state.who.updated = new Date().toISOString(); save(); toast("Block deleted"); render(); return; }
+  if (ds.whoup || ds.whodown) { const bl = state.who.blocks, i = bl.findIndex(b => b.id === (ds.whoup || ds.whodown)), j = ds.whoup ? i - 1 : i + 1;
+    if (i >= 0 && j >= 0 && j < bl.length) { [bl[i], bl[j]] = [bl[j], bl[i]]; state.who.updated = new Date().toISOString(); save(); } render(); return; }
+  if (el.id === "whoRead") { readStep = 1; render(); scrollTo(0, 0); return; }
+  if (el.id === "whoEdit") { whoEditing = true; render(); return; }
+  if (el.id === "whoDone") { state.who.readOn = todayKey(); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
+  if (el.id === "planNew") { planEditing = "new"; confirmDel = false; render(); return; }
+  if (ds.planopen) { tab = "plans"; planEditing = null; planOpen = ds.planopen; render(); scrollTo(0, 0); return; }
+  if (ds.planedit) { planEditing = ds.planedit; confirmDel = false; render(); return; }
+  if (el.id === "planBack") { planOpen = null; render(); return; }
+  if (el.id === "planCancel") { planEditing = null; confirmDel = false; render(); return; }
+  if (el.id === "planDel") { confirmDel = "plan"; render(); return; }
+  if (el.id === "planDelYes") { state.plans = state.plans.filter(x => x.id !== planEditing); planEditing = null; planOpen = null; confirmDel = false; save(); toast("Plan deleted"); render(); return; }
+  if (el.id === "planSave") { const title = $("#planTitle").value.trim(), text = $("#planText").value.trim(); if (!title) { toast("Name the situation first"); return; }
+    if (planEditing === "new") { const n = { id: uid(), title, text, created: new Date().toISOString() }; state.plans.push(n); planOpen = n.id; }
+    else { const x = state.plans.find(y => y.id === planEditing); if (x) { x.title = title; x.text = text; x.updated = new Date().toISOString(); } }
+    planEditing = null; save(); toast("Plan saved"); render(); return; }
   if (el.id === "qNext") { quoteShift++; render(); return; }
   if (el.id === "qMine") { quotesOpen = !quotesOpen; render(); return; }
   if (ds.qhide) { state.settings.hiddenQuotes = [...new Set([...(state.settings.hiddenQuotes || []), ds.qhide])]; save(); toast("Hidden. You won't see that quote again."); render(); return; }
@@ -1069,6 +1211,7 @@ document.addEventListener("change", ev => {
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
+  if (ev.target.id === "whoAdd") { ev.preventDefault(); const v = $("#whoNew").value.trim(); if (!v) return; state.who.blocks.push({ id: uid(), text: v }); state.who.updated = new Date().toISOString(); save(); render(); const n = $("#whoNew"); if (n) n.focus(); return; }
   if (ev.target.id === "addQuote") { ev.preventDefault(); const text = $("#qText").value.trim(); if (!text) return; const by = $("#qBy").value.trim();
     const q = { id: uid(), text, created: new Date().toISOString() }; if (by) q.by = by; state.quotes.push(q); save(); toast("Quote added"); render(); return; }
   if (ev.target.id === "addRem") { ev.preventDefault(); const v = $("#newRem").value.trim(); if (!v) return;
@@ -1091,6 +1234,7 @@ document.addEventListener("submit", ev => {
 document.addEventListener("input", ev => {
   if (ev.target.dataset && ev.target.dataset.qelname !== undefined && qel) { qel.files[+ev.target.dataset.qelname].name = ev.target.value; return; }
   if (ev.target.dataset && ev.target.dataset.qeltags !== undefined && qel) { qel.files[+ev.target.dataset.qeltags].tags = ev.target.value; return; }
+  if (ev.target.id === "planSearch") { planQuery = ev.target.value; const f = document.activeElement; renderPlans(); const n = $("#planSearch"); if (n && f && f.id === "planSearch") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }
   if (ev.target.id === "evSearch") { evQuery = ev.target.value; $("#evList").innerHTML = evListHtml(); } });
 document.addEventListener("toggle", ev => { if (ev.target.id === "catBox") remOpenCats = ev.target.open; }, true);
 document.addEventListener("keydown", ev => {

@@ -13,6 +13,13 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🧪 **Start page**: the app always opens here. A greeting with the date, then a **quote** that stays the same all day.
   *Another* shows the next one, *Hide this one* retires a built-in quote, *My quotes* lets you add your own
   (and show only yours). About 26 built-in quotes from historical figures, chosen for accurate wording.
+- 🧪 **Morning readings** (top of the start page): always start with **Who I am**, your own description of the
+  person you are, in the present tense, written as **blocks** (one thought each, like cards): add, tap to edit,
+  delete, drag ⠿ or ↑ ↓ to set the reading order. First visit: a short guide and no blocks (the app never writes
+  them for you). Then "I've read it ✓" marks it read today and offers more readings (each reminder category, or all).
+  The card shows "done today" afterwards. Decision record #28.
+- 🧪 **Plans** (in Readings, plus 🧭 in Jump in): one short free-form page per hard situation, quick to open when you're in it or
+  about to walk into it. Add, read, edit, delete; search appears once you have more than 5. Decision record #24.
 - 🧪 **Jump in**: one-tap buttons to log a behavior, log an event (with today's count), read reminders,
   your top project, People (open agenda items) and the Life map.
 - **Today's list** shows tasks and projects that are **on today's list** (☀) or **due today or earlier**.
@@ -45,7 +52,12 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   **Next meeting** items (bring up once) and **Standing** items (every meeting).
 - Resolve an item with a date and notes on how it was settled; Resolved list with reopen.
 
-### 💡 Reminders ✅
+### 📖 Readings 🧪 (replaces the Reminders button in the bottom bar)
+- One doorway to everything you read: **Who I am** first (read it, or write it), then **Reminders** (each
+  category, all, and "Add or change reminders"), then **Plans** (your 5 latest, and all plans). Decision record #28.
+- The bar shows Readings as selected while you're in Reminders or Plans.
+
+### 💡 Reminders ✅ (🧪 now reached from Readings)
 - **List** (managing): full text of every reminder, ⤒ top, ⭐ always show, 📦 archive, tap to edit text or category.
 - **Reading mode**: one reminder at a time in big text, **Next →**. Order: ⭐ first, then up to 3 you haven't
   seen in 14+ days (rotation), then the rest by rank. On each card: ⭐, ↑/↓ importance, 💤 snooze, 📦 done with it,
