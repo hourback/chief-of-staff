@@ -46,7 +46,7 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - **Import from Quick Event Logger**: choose its CSV exports, check the preview, then import. Running it twice adds nothing twice.
 
 ### ＋ Task (button at the top, on every screen) 🧪
-- Add a task in seconds: the next step, **Belongs to** (any sphere › area › goal › project, shown as a full path),
+- Add a task in seconds: the next step, **Belongs to** (pick lists are grouped by kind with icons and show just names),
   where you can do it (contexts), ☀ on today's list (on by default), optional due date.
 - **Add another** keeps the form open with the same place and contexts, for typing several in a row.
 
@@ -57,7 +57,7 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   date; search, Where am I? filter, ＋ Task, done ones folded.
 - 🧪 (Goals) Goals: add a goal and say what it belongs to, see how many projects
   and tasks serve it, and **+ Project** starts a project under it.
-- 🧪 Every editor shows **Belongs to** with full paths (Home › Move), and tasks get context chips there too.
+- 🧪 Every editor shows **Belongs to** as a list of places (full path, e.g. Home › Move); pick lists show names grouped by kind, and tasks get context chips there too.
 
 ### 👥 People ✅
 - People you meet regularly, each with an **agenda**:

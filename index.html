@@ -1223,7 +1223,10 @@ function ctxChips(sel, attr) { return `<div class="cchips">${state.contexts.map(
 // Where an item can live, shown as its full path ("Home › Housing › Live in a big city").
 const pathOf = n => [...ancestors(n), n].map(a => a.title).join(" › ");
 // Pick lists of places, grouped by kind (closest kind first: projects, then goals, areas, spheres), each with its icon.
-function groupedOpts(items, cur, val = p => p.id, label = pathOf) {
+// Labels are just the name; only when two items share a name does the one above it show, in brackets.
+const pickName = p => { const twin = state.nodes.some(o => o.id !== p.id && o.kind === p.kind && o.status !== "archived" && o.title.toLowerCase() === p.title.toLowerCase());
+  const up = twin && byId(p.parent); return up ? `${p.title} (${up.title})` : p.title; };
+function groupedOpts(items, cur, val = p => p.id, label = pickName) {
   return [...KINDS].reverse().map(k => { const g = items.filter(p => p.kind === k).sort((a, b) => label(a).localeCompare(label(b)));
     return g.length ? `<optgroup label="${KIND_ICON[k]} ${KIND_PLURAL[k]}">${g.map(p => `<option value="${esc(val(p))}" ${val(p) === cur ? "selected" : ""}>${KIND_ICON[k]} ${esc(label(p))}</option>`).join("")}</optgroup>` : ""; }).join("");
 }
@@ -1259,7 +1262,7 @@ function createFromNewBox() {
   let value, label;
   if (kind === "category") { const c = { id: uid(), name, created: new Date().toISOString() }; state.categories.push(c); save(); value = c.id; label = name; }
   else { const n = addNode(kind, name, ($("#nbParent") && $("#nbParent").value) || null); value = (sel.dataset.newval || "") + n.id;
-    label = `${KIND_ICON[n.kind]} ` + (sel.dataset.newlabel === "kind" ? `${KIND_NAME[n.kind]}: ${n.title}` : pathOf(n)); }
+    label = `${KIND_ICON[n.kind]} ${pickName(n)}`; }
   const first = sel.querySelector('option[value^="__new:"]'); const o = new Option(label, value); sel.insertBefore(o, first);
   closeNewBox(); sel.value = value; sel.dataset.cur = value; toast("Created " + name);
   sel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1307,7 +1310,7 @@ function renderSheet() {
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
     <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
       ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).filter(([k]) => !(n.kind === "task" && k === "part_of")).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
-        <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${groupedOpts(others, null, p => p.id, p => p.title)}${newOpts(["project", "goal"])}</select></div>
+        <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${groupedOpts(others, null)}${newOpts(["project", "goal"])}</select></div>
         <div class="btns"><button class="btn sm" id="addLink">Add link</button></div>` : ""}</div>
     ${ch.length ? `<div class="field"><span class="label">Inside this (${ch.length})</span><ul class="links">${ch.map(c => `<li><a href="#" data-edit="${c.id}">${esc(c.title)}</a> ${kindChip(c.kind)}</li>`).join("")}</ul></div>` : ""}
     <div class="btns">${n.kind !== "task" ? `<button class="btn sm" data-addto="${n.id}" data-kind="${KINDS[rank(n.kind) + 1]}">+ Add inside</button>` : ""}
