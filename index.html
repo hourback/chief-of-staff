@@ -356,6 +356,8 @@ const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 // Five kinds of node, biggest to smallest. Each node has ONE home parent (where it shows in the
 // tree) and any number of extra typed links to other nodes (what Todoist can't do).
 const KINDS = ["sphere", "area", "goal", "project", "task"];
+const KIND_ICON = { sphere: "🌐", area: "🧩", goal: "🎯", project: "🗂", task: "☑" };
+const KIND_PLURAL = { sphere: "Spheres of life", area: "Areas", goal: "Goals", project: "Projects", task: "Tasks" };
 const KIND_NAME = { sphere: "Sphere of life", area: "Area", goal: "Goal", project: "Project", task: "Task" };
 const KIND_HINT = {
   sphere: "A big part of life that's always there (Health, Money, Home…).",
@@ -684,7 +686,7 @@ function renderJournal() {
 const LIBRARY = [
   { id: "lib-ferriss", kind: "Podcast", title: "The Tim Ferriss Show", by: "Tim Ferriss", url: "https://tim.blog/podcast/",
     why: "Long interviews with people at the top of their fields about the habits, tools and routines behind their work." },
-  { id: "lib-silver", kind: "Podcast", title: "The Hilary Silver Podcast", by: "Hilary Silver", url: "https://hilarysilverpodcast.podbean.com",
+  { id: "lib-silver", kind: "YouTube channel", title: "Ready for Love with Hilary Silver", by: "Hilary Silver", url: "https://www.youtube.com/channel/UCUmaG2mLL3s5OmISM5Pa_IQ",
     why: "A dating and relationship coach on confidence, loneliness, not caring what others think, and getting ready for love." },
 ];
 let libEdit = null;
@@ -1220,9 +1222,14 @@ function ctxName(id) { const c = state.contexts.find(x => x.id === id); return c
 function ctxChips(sel, attr) { return `<div class="cchips">${state.contexts.map(c => `<button type="button" ${attr}="${c.id}" aria-pressed="${sel.includes(c.id)}">${esc(c.name)}</button>`).join("")}<button type="button" class="ctxnew" data-ctxnew="${attr}">＋ New</button></div>`; }
 // Where an item can live, shown as its full path ("Home › Housing › Live in a big city").
 const pathOf = n => [...ancestors(n), n].map(a => a.title).join(" › ");
+// Pick lists of places, grouped by kind (closest kind first: projects, then goals, areas, spheres), each with its icon.
+function groupedOpts(items, cur, val = p => p.id, label = pathOf) {
+  return [...KINDS].reverse().map(k => { const g = items.filter(p => p.kind === k).sort((a, b) => label(a).localeCompare(label(b)));
+    return g.length ? `<optgroup label="${KIND_ICON[k]} ${KIND_PLURAL[k]}">${g.map(p => `<option value="${esc(val(p))}" ${val(p) === cur ? "selected" : ""}>${KIND_ICON[k]} ${esc(label(p))}</option>`).join("")}</optgroup>` : ""; }).join("");
+}
 function placeSelect(id, kind, cur, noNew) {
   const opts = state.nodes.filter(p => p.status === "open" && rank(p.kind) < rank(kind)).map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1]));
-  return `<select id="${id}" style="width:100%"><option value="">Not filed yet</option>${opts.map(([p, path]) => `<option value="${p.id}" ${p.id === cur ? "selected" : ""}>${esc(path)}</option>`).join("")}${noNew ? "" : newOpts(NEW_FOR[kind])}</select>`;
+  return `<select id="${id}" style="width:100%"><option value="">Not filed yet</option>${groupedOpts(opts.map(([p]) => p), cur)}${noNew ? "" : newOpts(NEW_FOR[kind])}</select>`;
 }
 /* "＋ New …" in every pick list: one reusable piece. A list offers newOpts([...kinds]); picking one opens a small
    box right under the list (name, and for life-map items where the new one belongs). Create makes it, adds it to the
@@ -1252,7 +1259,7 @@ function createFromNewBox() {
   let value, label;
   if (kind === "category") { const c = { id: uid(), name, created: new Date().toISOString() }; state.categories.push(c); save(); value = c.id; label = name; }
   else { const n = addNode(kind, name, ($("#nbParent") && $("#nbParent").value) || null); value = (sel.dataset.newval || "") + n.id;
-    label = sel.dataset.newlabel === "kind" ? `${KIND_NAME[n.kind]}: ${n.title}` : pathOf(n); }
+    label = `${KIND_ICON[n.kind]} ` + (sel.dataset.newlabel === "kind" ? `${KIND_NAME[n.kind]}: ${n.title}` : pathOf(n)); }
   const first = sel.querySelector('option[value^="__new:"]'); const o = new Option(label, value); sel.insertBefore(o, first);
   closeNewBox(); sel.value = value; sel.dataset.cur = value; toast("Created " + name);
   sel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1285,11 +1292,11 @@ function renderSheet() {
     ${crumbs.length ? `<div class="crumbs">${crumbs.map(c => `<a href="#" data-edit="${c.id}">${esc(c.title)}</a>`).join(" › ")} › <b>${esc(n.title)}</b></div>` : ""}
     <div class="row2">
       <div class="field"><label class="label" for="f-kind">Kind</label><select id="f-kind">${KINDS.map(k => `<option value="${k}" ${k === n.kind ? "selected" : ""}>${KIND_NAME[k]}</option>`).join("")}</select></div>
-      ${n.kind === "task" ? "<div></div>" : `<div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${parents.map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}" ${p.id === n.parent ? "selected" : ""}>${esc(path)}</option>`).join("")}${n.kind === "sphere" ? "" : newOpts(NEW_FOR[n.kind])}</select></div>`}
+      ${n.kind === "task" ? "<div></div>" : `<div class="field"><label class="label" for="f-parent">${n.kind === "project" || n.kind === "goal" ? "Belongs to (sphere, area or goal)" : "Belongs to"}</label><select id="f-parent" ${n.kind === "sphere" ? "disabled" : ""}><option value="">${n.kind === "sphere" ? "(top level)" : "Not filed yet"}</option>${groupedOpts(parents, n.parent)}${n.kind === "sphere" ? "" : newOpts(NEW_FOR[n.kind])}</select></div>`}
     </div>
     ${n.kind === "task" ? `<div class="field"><label class="label" for="f-addbelong">Belongs to</label>
       ${belongs(n).length ? `<ul class="links">${belongs(n).map(b => `<li><span>${esc(pathOf(b))} ${kindChip(b.kind)}</span><button class="x" data-unbelong="${b.id}" aria-label="Remove from ${esc(b.title)}">✕</button></li>`).join("")}</ul>` : `<p class="note">Not filed yet.</p>`}
-      <select id="f-addbelong"><option value="">${belongs(n).length ? "＋ Also add to…" : "Add to…"}</option>${parents.filter(p => !belongs(n).includes(p)).map(p => [p, pathOf(p)]).sort((a, b) => a[1].localeCompare(b[1])).map(([p, path]) => `<option value="${p.id}">${esc(path)}</option>`).join("")}${newOpts(NEW_FOR.task)}</select>
+      <select id="f-addbelong"><option value="">${belongs(n).length ? "＋ Also add to…" : "Add to…"}</option>${groupedOpts(parents.filter(p => !belongs(n).includes(p)), null)}${newOpts(NEW_FOR.task)}</select>
       <p class="note">A task can belong to as many projects as it helps. All count the same.</p></div>` : ""}
     <p class="note">${KIND_HINT[n.kind]}</p>
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
@@ -1300,7 +1307,7 @@ function renderSheet() {
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
     <div class="field"><span class="label">Links</span>${links ? `<ul class="links">${links}</ul>` : `<p class="note">No extra links yet. Link this to a goal it serves, or to what it's waiting on.</p>`}
       ${others.length ? `<div class="row2"><select id="l-type" aria-label="Link type">${Object.entries(LINK_TYPES).filter(([k]) => !(n.kind === "task" && k === "part_of")).map(([k, v]) => `<option value="${k}">This ${v}…</option>`).join("")}</select>
-        <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${others.map(o => `<option value="${o.id}">${KIND_NAME[o.kind]}: ${esc(o.title)}</option>`).join("")}${newOpts(["project", "goal"])}</select></div>
+        <select id="l-to" aria-label="Link to" data-newlabel="kind"><option value="">Choose…</option>${groupedOpts(others, null, p => p.id, p => p.title)}${newOpts(["project", "goal"])}</select></div>
         <div class="btns"><button class="btn sm" id="addLink">Add link</button></div>` : ""}</div>
     ${ch.length ? `<div class="field"><span class="label">Inside this (${ch.length})</span><ul class="links">${ch.map(c => `<li><a href="#" data-edit="${c.id}">${esc(c.title)}</a> ${kindChip(c.kind)}</li>`).join("")}</ul></div>` : ""}
     <div class="btns">${n.kind !== "task" ? `<button class="btn sm" data-addto="${n.id}" data-kind="${KINDS[rank(n.kind) + 1]}">+ Add inside</button>` : ""}
