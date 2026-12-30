@@ -1434,7 +1434,7 @@ document.addEventListener("click", ev => {
   if ("addto" in ds && ds.kind) { promptAdd(ds.kind, ds.addto || null); return; }
   if (ds.done) { const n = byId(ds.done); n.status = n.status === "done" ? "open" : "done"; logIt(n.status === "done" ? "done" : "reopened", n.id); n.doneAt = n.status === "done" ? new Date().toISOString() : undefined; if (n.status === "open") delete n.pri; normalizePri(); save(); if (n.status === "done") toast("Done. Nice! 🎉"); render(); return; }
   if (ds.readcat) { tab = "rem"; remEdit = null; confirmDel = false; editing = null; person = null; saveUi(); startReading(ds.readcat === "all" ? null : ds.readcat); render(); scrollTo(0, 0); return; }
-  if (ds.evwhen) { evWhen = ds.evwhen; const t = $("#evText").value, g = $("#evTags").value; render(); $("#evText").value = t; $("#evTags").value = g; return; }
+  if (ds.evwhen) { evWhen = ds.evwhen; const t = $("#evText").value, g = $("#evTags").value, num = $("#evNum").value; render(); $("#evText").value = t; $("#evTags").value = g; $("#evNum").value = num; return; } // keep what was typed
   if (ds.evaddtag) { const box = $("#evTags"), cur = parseTags(box.value); if (!cur.includes(ds.evaddtag)) cur.push(ds.evaddtag); box.value = cur.join(", "); el.setAttribute("aria-pressed", "true"); return; }
   if (ds.evsort) { evSort = ds.evsort; render(); return; }
   if ("evalltypes" in ds) { evAllTypes = !evAllTypes; render(); return; }
