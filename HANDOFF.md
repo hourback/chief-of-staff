@@ -99,6 +99,11 @@ affirmations, Beck Diet Solution tools.
   `openNewBox()`, `createFromNewBox()` (option value `__new:<kind>`; the select gets the new option and a change event).
 - Library (data v11): curated picks in the `LIBRARY` constant (app content, edit there); the user's own links in
   `state.library` [{id,title,url,note,created}]. Impact: `impact(n)` = projects/goals a task belongs to; chip at 2+.
+- Sync (#48, step 1): Supabase table `public.sync`, ONE row per user {user_id, device, payload (wholeApp), updated_at set by
+  trigger}. RLS own row. Code in behaviors.js (`syncNow`, `push`, `takeCopy`): device id + last seen `updated_at` + content
+  fingerprint in `tally-ledger-v1-cloud`; pushes are PATCH `updated_at=eq.<seen>` (optimistic lock). Taking a copy saves
+  `chief-of-staff-v1-before-sync` first. index.html hooks: `appReplace` (cosReplace), `appEmpty`, `onSync`; `save()` calls
+  `Behaviors.changed()`. Conflict card `#syncAsk`. Hourly backups to `public.backups` unchanged.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

@@ -130,6 +130,7 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | Term | Meaning |
 |---|---|
 | **On this device** | Your data is stored on your phone, not on a server. |
+| **Sync** *(Proposed)* | Keeping your devices on the same copy of your data, by themselves. |
 | **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
 | **Inbox** *(Proposed)* | Suggested changes from a helper you trust, waiting for you to Apply or Skip. | Reminders |
 | **About** *(Proposed)* | The ⓘ page: what the app is, privacy, how to report a bug or suggest a feature, docs. |

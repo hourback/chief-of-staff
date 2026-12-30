@@ -160,6 +160,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 #v-beh .datebar .d{flex:1;text-align:center;display:flex;flex-direction:column}
 #v-beh .datebar .d strong{font-family:var(--display);font-size:1.1rem}
 #v-beh .datebar input[type=date]{border:0;background:transparent;color:var(--muted);text-align:center;font-size:.8rem}
+#syncAsk .syncask{border:2px solid var(--accent);margin:12px 0}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
 #v-beh .bview{display:flex;flex-direction:column;gap:22px;padding-top:18px}
@@ -313,6 +314,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 <body>
 <div class="wrap">
   <header class="top"><h1>Chief of Staff</h1><div class="hright"><span id="store">saved on this device</span><button class="gear qadd" id="quickAdd" aria-label="Add a task" title="Add a task">＋ Task</button><button class="gear" data-tab="about" aria-selected="false" aria-label="About this app" title="About">ⓘ</button><button class="gear" data-tab="data" id="dataBtn" aria-selected="false" aria-label="Your data">⚙ Data</button></div></header>
+  <div id="syncAsk"></div>
   <section class="view" id="v-today"></section>
   <section class="view" id="v-beh" hidden></section>
   <section class="view" id="v-projects" hidden></section>
@@ -424,7 +426,17 @@ function load() {
 }
 const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+function fill() { if (tooNew) return; state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+fill();
+// Sync (issue #48): take a whole copy from another device. The caller keeps a safety copy first.
+function cosReplace(pl) {
+  if ((pl.v || 1) > DATA_V) throw new Error("Your other device has a newer version of the app. Reload this one first.");
+  const { app, version, exported_at, behaviors, entries, focuses, ...s } = JSON.parse(JSON.stringify(pl));
+  state = migrate(s); fill(); normalizeRank(); normalizePri();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} // straight to storage: not a change of our own to send back
+  render();
+}
+const cosEmpty = () => !state.nodes.length && !state.people.length && !state.reminders.length && !state.events.length && !state.journal.length && !state.quotes.length && !state.plans.length && !state.who.blocks.length && !state.library.length;
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -476,7 +488,7 @@ if (!tooNew) normalizePri();
 function save() {
   if (tooNew) { $("#store").textContent = "not saving: data is from a newer version, reload to update"; return; }
   try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; } catch (e) { memoryOnly = true; }
-  $("#store").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device"; $("#store").classList.toggle("ok", !memoryOnly);
+  $("#store").textContent = memoryOnly ? "not saving: storage blocked" : "saved on this device"; if (window.Behaviors && Behaviors.changed) Behaviors.changed(); $("#store").classList.toggle("ok", !memoryOnly);
 }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
@@ -1069,7 +1081,8 @@ function renderReader() {
 let behMounted = false;
 function mountBeh() {
   if (behMounted || !window.Behaviors) return; behMounted = true;
-  window.Behaviors.mount($("#v-beh"), { toast, appData: () => state, appImport: j => cosImport(j), appSig: () => JSON.stringify(state).length + ":" + state.reminders.length, onCloud: () => { if (tab === "data") render(); } });
+  window.Behaviors.mount($("#v-beh"), { toast, appData: () => state, appImport: j => cosImport(j), appSig: () => JSON.stringify(state).length + ":" + state.reminders.length, onCloud: () => { if (tab === "data") render(); },
+    appReplace: pl => cosReplace(pl), appEmpty: () => cosEmpty(), onSync: () => { syncBox(); if (tab === "data") render(); } });
 }
 // ---------- events: "this happened", with time and tags. No points, no judgment. ----------
 let evWhen = "now", evEdit = null, evQuery = "", evTag = null, evDays = 30, evSort = "recent", evAllTypes = false, evRename = null;
@@ -1338,8 +1351,9 @@ function renderSheet() {
   $("#sheet").hidden = false;
 }
 
+function syncBox() { const b = $("#syncAsk"); if (b) b.innerHTML = window.Behaviors && Behaviors.syncCard ? Behaviors.syncCard() : ""; }
 function render() {
-  inboxDot();
+  inboxDot(); syncBox();
   const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
   ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library"].forEach(v => $("#v-" + v).hidden = v !== tab);

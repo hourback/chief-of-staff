@@ -8,7 +8,7 @@
 window.Behaviors = (() => {
 "use strict";
 const KEY = "tally-ledger-v1";
-let root = null, hooks = { toast: () => {}, appData: () => ({}), appImport: () => "", appSig: () => "", onCloud: () => {} };
+let root = null, hooks = { toast: () => {}, appData: () => ({}), appImport: () => "", appSig: () => "", onCloud: () => {}, appReplace: () => {}, appEmpty: () => true, onSync: () => {} };
 const $ = s => root.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -48,6 +48,7 @@ function save() {
   if (tooNew) return; // a warning shows at the top of the Behaviors tab
   try { localStorage.setItem(KEY, JSON.stringify(state)); memoryOnly = false; }
   catch (e) { memoryOnly = true; }
+  if (typeof changed === "function") changed();
 }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
@@ -404,6 +405,63 @@ async function cloudRun(job) {
   try { cloudMsg = await job(); } catch (e) { cloudMsg = navigator.onLine === false || e instanceof TypeError ? "No connection right now. Your data is safe on this device; try again on Wi-Fi." : e.message; }
   cloudBusy = false; hooks.onCloud();
 }
+// ---------- sync between devices (issue #48, step 1) ----------
+// The table "sync" holds ONE row per person: the newest whole-app copy, which device wrote it, and when (server time).
+// A device pushes a few seconds after a change, and checks for a newer copy when it's opened or comes back into view.
+// It only takes the other copy on its own when it has no unsent changes of its own (a safety copy is kept first);
+// when both devices changed, it asks which copy to keep. Pushes are conditional on the copy we last saw
+// (updated_at=eq.seen), so two devices saving at once can't silently overwrite each other.
+const SYNC_DELAY = 5000, SYNC_LOOK = 60 * 1000;
+if (!cloud.device) { cloud.device = uid(); saveCloud(); }
+let syncTimer = null, syncAsk = null, syncNote = "", lastLook = 0;
+function changed() { if (!mounted || !cloud.session || state.example) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(), SYNC_DELAY); }
+const isEmpty = () => !state.behaviors.length && !state.entries.length && hooks.appEmpty();
+// a real fingerprint of the content (a length alone would miss an edit that keeps the same length)
+const syncSig = () => { const s = JSON.stringify([hooks.appData(), state.behaviors, state.entries, state.focuses]); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return s.length + ":" + h; };
+const dirty = () => !isEmpty() && cloud.syncSig !== syncSig();
+const auth = t => ({ Authorization: "Bearer " + t });
+function takeCopy(row) {
+  try { localStorage.setItem(KEY.replace("tally-ledger", "chief-of-staff") + "-before-sync", JSON.stringify(wholeApp())); } catch (e) {}
+  const pl = row.payload;
+  hooks.appReplace(pl); // throws if the copy is from a newer app version: nothing is changed then
+  if (Array.isArray(pl.behaviors)) { state = migrate({ v: pl.version || 1, example: false, behaviors: pl.behaviors, entries: pl.entries || [], focuses: pl.focuses || [] }); state.focuses = state.focuses || []; reindex();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  cloud.seen = row.updated_at; cloud.syncSig = syncSig(); saveCloud(); render();
+}
+async function push(t, force) {
+  const body = JSON.stringify({ device: cloud.device, payload: wholeApp() });
+  let rows;
+  if (!cloud.seen && force !== "update") try { rows = await api("/rest/v1/sync?select=updated_at", { method: "POST", headers: Object.assign(auth(t), { Prefer: "return=representation" }), body }); } catch (e) { if (e.status === 409) return false; throw e; }
+  else rows = await api("/rest/v1/sync?select=updated_at&updated_at=eq." + encodeURIComponent(cloud.seen), { method: "PATCH", headers: Object.assign(auth(t), { Prefer: "return=representation" }), body });
+  if (!rows || !rows.length) return false; // someone else saved first
+  cloud.seen = rows[0].updated_at; cloud.syncSig = syncSig(); cloud.synced = new Date().toISOString(); saveCloud(); return true;
+}
+async function syncNow(choice, retry) {
+  if (!mounted || !cloud.session || state.example || tooNew || navigator.onLine === false) return;
+  if (cloudBusy) { changed(); return; }
+  cloudBusy = true; lastLook = Date.now();
+  try {
+    const t = await token();
+    const top = (await api("/rest/v1/sync?select=updated_at,device", { headers: auth(t) }) || [])[0] || null;
+    if (choice === "theirs" && top) { const full = (await api("/rest/v1/sync?select=updated_at,payload", { headers: auth(t) }))[0]; takeCopy(full); syncAsk = null; syncNote = "Now using your other device's copy. This device's copy was saved aside."; }
+    else if (choice === "mine") { cloud.seen = top ? top.updated_at : null; syncAsk = null; if (await push(t)) syncNote = "Kept this device's copy and sent it to your other devices."; }
+    else if (top && top.updated_at !== cloud.seen && top.device !== cloud.device) {
+      if (!dirty()) { const full = (await api("/rest/v1/sync?select=updated_at,payload", { headers: auth(t) }))[0]; takeCopy(full); syncNote = "Updated with changes from your other device."; hooks.toast("🔄 Updated from your other device"); }
+      else syncAsk = { at: top.updated_at };
+    } else if (top && top.device === cloud.device) cloud.seen = top.updated_at;
+    if (!top) cloud.seen = null;
+    if (!syncAsk && dirty() && !(await push(t, top ? "update" : null)) && !retry) { cloudBusy = false; return syncNow(null, true); } // another device saved first: look again
+  } catch (e) { syncNote = navigator.onLine === false || e instanceof TypeError ? "" : "Sync: " + e.message; }
+  cloudBusy = false; hooks.onSync();
+}
+function look() { if (!document.hidden && Date.now() - lastLook > 3000) syncNow(); }
+function syncCard() {
+  if (!syncAsk) return "";
+  return `<div class="card syncask" role="alert"><h2>🔄 Which copy should I keep?</h2>
+    <p class="note">Your other device saved changes ${ago(syncAsk.at)}, and this device has changes too. Pick the copy to keep on every device. The other copy is kept as a safety copy (and in your hourly cloud backups).</p>
+    <div class="btns"><button class="btn primary" id="b-syncMine">Keep this device's copy</button><button class="btn" id="b-syncTheirs">Use the other device's copy</button></div></div>`;
+}
+
 function autoBackup() {
   if (!cloud.session || state.example || cloudBusy || navigator.onLine === false) return;
   if (!state.behaviors.length && !state.entries.length) return; // never let an empty device become the latest backup
@@ -426,6 +484,7 @@ function cloudCard() {
     <p class="note">Signed in as ${esc(s.email || "you")}. ${cloud.last ? `Last backup ${ago(cloud.last)}${pending ? ", with newer changes on this phone" : ", up to date"}.` : "No backup yet."}</p>
     <div class="btns"><button class="btn primary" id="b-cloudBackup"${cloudBusy ? " disabled" : ""}>${cloudBusy ? "Working…" : "Back up now"}</button>
       <button class="btn" id="b-cloudRestore"${cloudBusy ? " disabled" : ""}>Restore latest</button></div>
+    <p class="note">🔄 <b>Sync is on.</b> ${cloud.synced ? `Last synced ${ago(cloud.synced)}.` : "Not synced yet."} Changes go to your other signed-in devices a few seconds after you make them. ${esc(syncNote)}</p>
     <p class="note">It also backs up by itself when you open the app online after making changes, at most once an hour. Restore merges the latest backup into this phone; nothing here is overwritten.</p>
     ${cloudMsg ? `<p class="note">${esc(cloudMsg)}</p>` : ""}
     <div><button class="btn sm" id="b-cloudOut">Sign out</button></div></div>`;
@@ -526,8 +585,10 @@ root.addEventListener("change", ev => {
 });
 // roll over to the new day if the app stays open past midnight
 let lastToday = todayKey();
-document.addEventListener("visibilitychange", () => { if (document.hidden) return; reload(); if (todayKey() !== lastToday) { if (day === lastToday) day = todayKey(); lastToday = todayKey(); } render(); autoBackup(); });
-addEventListener("online", autoBackup);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (syncTimer && dirty()) { clearTimeout(syncTimer); syncNow(); } return; } reload(); look(); if (todayKey() !== lastToday) { if (day === lastToday) day = todayKey(); lastToday = todayKey(); } render(); autoBackup(); });
+addEventListener("online", () => { autoBackup(); syncNow(); });
+addEventListener("focus", look);
+setInterval(() => { if (!document.hidden && Date.now() - lastLook > SYNC_LOOK) syncNow(); }, 15000);
 // Another window of the same site (e.g. the old Tally Ledger app) saved: pick up its changes.
 addEventListener("storage", e => { if (e.key === KEY) { reload(); render(); } });
 }
@@ -544,7 +605,7 @@ return {
   <div class="bview" id="b-v-today"></div><div class="bview" id="b-v-insights" hidden></div><div class="bview" id="b-v-data" hidden></div>`;
     wire(); mounted = true;
     if (hadData && !tooNew) save(); // stores a migrated copy (the untouched old one was copied aside first)
-    render(); autoBackup();
+    render(); autoBackup(); syncNow();
   },
   show() { if (!mounted) return; reload(); render(); autoBackup(); },
   // ---- used by the app's ⚙ Data view: one backup for everything ----
@@ -559,13 +620,17 @@ return {
       case "b-authMode": authMode = authMode === "up" ? "in" : "up"; cloudMsg = ""; hooks.onCloud(); return true;
       case "b-cloudBackup": cloudRun(async () => { await backupNow(); return "Backed up. 🎉"; }); return true;
       case "b-cloudRestore": cloudRun(restoreLatest); return true;
-      case "b-cloudOut": cloud = { session: null, last: null, lastSig: null }; saveCloud(); cloudMsg = "Signed out. Your data is still on this phone."; hooks.onCloud(); return true;
+      case "b-syncMine": syncNow("mine"); return true;
+      case "b-syncTheirs": syncNow("theirs"); return true;
+      case "b-cloudOut": cloud = { session: null, last: null, lastSig: null, device: cloud.device }; syncAsk = null; saveCloud(); cloudMsg = "Signed out. Your data is still on this phone."; hooks.onCloud(); return true;
     }
     return false;
   },
   cloudSubmit() { const email = document.getElementById("b-authEmail").value.trim(), pass = document.getElementById("b-authPass").value;
-    cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); } return m; }); },
+    cloudRun(async () => { const m = await signIn(email, pass, authMode === "up"); if (cloud.session) { authMode = "in"; autoBackup(); setTimeout(() => syncNow(), 0); } return m; }); },
   autoBackup: () => autoBackup(),
+  changed: () => changed(),
+  syncCard: () => syncCard(),
   // ---- assistant inbox (see INBOX.md): proposed changes waiting for the person's review ----
   signedIn: () => !!cloud.session,
   async inboxPending() {
