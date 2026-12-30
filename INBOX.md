@@ -40,6 +40,15 @@ Adds a project and its tasks (each task: `title`, optional `notes` and `due`).
 { "type": "add_task", "title": "Call the landlord", "due": "2027-01-05", "under": { "id": "<an existing project id>" } }
 ```
 
+### `add_person` (added Dec 29, still spec 1)
+```json
+{ "type": "add_person", "title": "Dr. Sample", "role": "Family doctor", "message": "For your next visit",
+  "agenda": [ { "text": "Ask about a refill" }, { "text": "How is sleep going?", "kind": "standing" } ] }
+```
+Adds a person to **People** with things to bring up (`kind`: `next` = once, the default; `standing` = every time).
+If someone with the same name (any capitals) is already in People, the items go to them instead, skipping any
+identical open item. No `under`: people don't live in the life map. Older apps show it as "can't use this one".
+
 ### `under`: a suggested place
 - `{ "id": "<node id>" }`: an existing sphere, area, goal or project (ids come from the person's latest backup, below).
 - `{ "new": { "kind": "sphere" | "area" | "goal", "title": "…", "under": { "id": "…" } } }`: make a new place first.
