@@ -754,6 +754,10 @@ const okDate = d => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
 function opProblem(r) {
   const o = r.op || {};
   if ((r.spec || 1) > INBOX_SPEC) return "It needs a newer version of the app.";
+  if (o.type === "add_person") { // a person for People, with things to bring up (adds to the person if they already exist)
+    if (!o.title || typeof o.title !== "string") return "It has no name.";
+    if (o.agenda && (!Array.isArray(o.agenda) || o.agenda.some(a => !a || !a.text || (a.kind && !["next", "standing"].includes(a.kind))))) return "One of its agenda items is incomplete.";
+    return ""; }
   if (!OP_KINDS[o.type]) return "This app doesn't know that kind of change.";
   if (!o.title || typeof o.title !== "string") return "It has no name.";
   if (!okDate(o.due)) return "Its due date isn't a date.";
@@ -779,6 +783,11 @@ function renderInbox() {
     ${inboxItems.length ? inboxItems.map(r => {
       const bad = opProblem(r), o = r.op || {};
       if (bad) return `<div class="card"><h3>${esc(o.title || "Unnamed change")}</h3><p class="note">Can't use this one: ${esc(bad)}</p><div class="btns"><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`;
+      if (o.type === "add_person") { const known = personByName(o.title);
+        return `<div class="card"><span class="label">${esc(r.source || "helper")} suggests · ${known ? "agenda items for someone in People" : "new person"}</span><h3 style="margin-top:4px">👤 ${esc(o.title)}</h3>
+          ${o.role ? `<p class="note">${esc(o.role)}</p>` : ""}${o.message ? `<p class="note">“${esc(o.message)}”</p>` : ""}
+          ${o.agenda && o.agenda.length ? `<p class="note"><b>${o.agenda.length} thing${o.agenda.length === 1 ? "" : "s"} to bring up:</b></p><ul class="note" style="margin:0;padding-left:20px">${o.agenda.map(a => `<li>${esc(a.text)}${a.kind === "standing" ? ' <span class="muted">(every time)</span>' : ""}</li>`).join("")}</ul>` : ""}
+          <div class="btns"><button class="btn primary" data-inapply="${r.id}">Apply</button><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`; }
       const opts = placeOptions(r), pick = inboxPick[r.id] || opts[0][0];
       return `<div class="card"><span class="label">${esc(r.source || "helper")} suggests · new ${OP_KINDS[o.type]}</span><h3 style="margin-top:4px">${esc(o.title)}</h3>
         ${o.message ? `<p class="note">“${esc(o.message)}”</p>` : ""}
@@ -790,7 +799,14 @@ function renderInbox() {
         <div class="btns"><button class="btn primary" data-inapply="${r.id}">Apply</button><button class="btn" data-inskip="${r.id}">Skip</button></div></div>`;
     }).join("") : `<div class="card"><div class="empty">Nothing waiting. 🎉</div></div>`}`;
 }
+const personByName = name => state.people.find(p => p.name.trim().toLowerCase() === String(name).trim().toLowerCase());
 function applyOp(r) {
+  if (r.op.type === "add_person") { const o = r.op;
+    try { localStorage.setItem(KEY + "-before-inbox", JSON.stringify(state)); } catch (e) {}
+    let p = personByName(o.title); if (!p) { p = { id: uid(), name: o.title.trim(), role: o.role || "", created: new Date().toISOString() }; state.people.push(p); }
+    for (const a of o.agenda || []) if (!state.agenda.some(x => x.person === p.id && x.status === "open" && x.text.trim().toLowerCase() === a.text.trim().toLowerCase()))
+      state.agenda.push({ id: uid(), person: p.id, text: a.text.trim(), kind: a.kind || "next", status: "open", created: new Date().toISOString(), src: "inbox" });
+    save(); return { title: p.name }; }
   const o = r.op, kind = OP_KINDS[o.type], opts = placeOptions(r), pick = inboxPick[r.id] || opts[0][0];
   try { localStorage.setItem(KEY + "-before-inbox", JSON.stringify(state)); } catch (e) {}
   let parent = null;
