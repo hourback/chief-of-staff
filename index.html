@@ -296,6 +296,10 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .libitem{display:block;padding:9px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .librow{display:flex;align-items:center;gap:8px}.librow .libitem{flex:1}
 .gear.dot{position:relative}.gear.dot::after{content:"";position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#d93025;border:2px solid var(--surface)}
+.ws{position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+.ws .big{font-size:4.2rem;font-weight:700;text-align:center;letter-spacing:.02em;margin:18px 0 6px;font-variant-numeric:tabular-nums}
+.ws .wtask{font-size:1.15rem;font-weight:600;text-align:center}
+.ws .mins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}.ws .mins button{height:64px;font-size:1.2rem}
 .cchips{display:flex;flex-wrap:wrap;gap:6px}
 .cchips .ctxnew{border-style:dashed}
 .newbox{margin-top:8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
@@ -337,6 +341,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <button data-tab="read" aria-selected="false"><span class="i">📖</span>Readings</button>
   <button data-tab="tree" aria-selected="false"><span class="i">🌳</span>Life map</button>
 </div></nav>
+<div class="ws" id="ws" hidden role="dialog" aria-modal="true" aria-label="Work session"></div>
 <div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Edit item"></div></div>
 <button class="fab" id="fab" hidden></button>
 <div id="toast" hidden></div>
@@ -1299,6 +1304,45 @@ function renderQuickAdd() {
     <div class="btns"><button class="btn primary" type="submit">Add task</button><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="qaKeep" ${qa.keep ? "checked" : ""}> Add another</label></div></form>`;
   $("#sheet").hidden = false;
 }
+// ---------- work session (issue #35) ----------
+// Sit down with one task for a short stretch. "I want to stop" asks what's pulling you away first: understanding, not a rule.
+// Kept in its own key so a reload mid-session picks up where it was. Each finished session goes into the history log.
+const WS_KEY = KEY + "-ws", URGES = ["Tired", "Bored", "Anxious", "Hungry", "Distracted", "Something else"];
+let ws = null, wsTick = null;
+try { ws = JSON.parse(localStorage.getItem(WS_KEY) || "null"); } catch (e) { ws = null; }
+const wsSave = () => { try { ws ? localStorage.setItem(WS_KEY, JSON.stringify(ws)) : localStorage.removeItem(WS_KEY); } catch (e) {} };
+const wsLeft = () => Math.max(0, ws.end - Date.now());
+const mmss = ms => { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; };
+function wsStart(taskId) { ws = { task: taskId, phase: "pick", parked: [], urges: [] }; wsSave(); editing = null; qa = null; render(); }
+function wsFinish(stopped) {
+  const worked = Math.round((Math.min(Date.now(), ws.end) - ws.began) / 60000);
+  state.log.push({ at: nowStamp(), what: "work", ref: ws.task, mins: worked, planned: ws.mins, urges: ws.urges, parked: ws.parked, stopped: !!stopped }); save();
+  ws.phase = "done"; ws.worked = worked; ws.stopped = !!stopped; wsSave();
+  if (!stopped && navigator.vibrate) try { navigator.vibrate([300, 150, 300]); } catch (e) {}
+}
+function renderWs() {
+  const box = $("#ws"); clearInterval(wsTick); wsTick = null;
+  if (!ws) { box.hidden = true; return; }
+  const t = byId(ws.task); box.hidden = false;
+  const head = `<div class="wtask">${t ? esc(t.title) : "Work session"}</div>`;
+  if (ws.phase === "pick") box.innerHTML = `<h2>▶ Work session</h2>${head}<p class="note" style="text-align:center">How long will you stay with it? Short is fine. Start small and grow.</p>
+    <div class="mins">${[10, 15, 25].map(m => `<button class="btn" data-wsmins="${m}">${m} min</button>`).join("")}</div><div class="btns" style="justify-content:center;margin-top:18px"><button class="btn" data-wsclose>Not now</button></div>`;
+  else if (ws.phase === "run") {
+    box.innerHTML = `${head}<div class="big" id="wsClock">${mmss(wsLeft())}</div><p class="note" style="text-align:center">Stay with this one thing. Stray thoughts go in the parking lot.</p>
+      <form id="wsPark" class="addrow" style="margin-top:14px"><input id="wsParkText" placeholder="Parking lot: a thought for later" autocomplete="off" aria-label="Parking lot"><button class="btn sm" type="submit">Park</button></form>
+      ${ws.parked.length ? `<ul class="note" style="padding-left:20px">${ws.parked.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <div class="btns" style="justify-content:center;margin-top:22px"><button class="btn" data-wsstop>I want to stop</button></div>`;
+    wsTick = setInterval(() => { if (!ws || ws.phase !== "run") return clearInterval(wsTick); const c = $("#wsClock"); if (wsLeft() <= 0) { wsFinish(false); renderWs(); } else if (c) c.textContent = mmss(wsLeft()); }, 1000);
+  }
+  else if (ws.phase === "stop") box.innerHTML = `${head}<h2 style="text-align:center;margin-top:18px">What's pulling you away?</h2><p class="note" style="text-align:center">${mmss(wsLeft())} left. Naming it helps you see it. You still decide.</p>
+    <div class="cchips" style="justify-content:center;margin:12px 0">${URGES.map(u => `<button type="button" data-wsurge="${u}" aria-pressed="${ws.urgeNow === u}">${u}</button>`).join("")}</div>
+    <div class="btns" style="justify-content:center"><button class="btn primary" data-wsmore>Keep going 2 more minutes</button><button class="btn" data-wsquit ${ws.urgeNow ? "" : "disabled"}>Stop now</button></div>
+    <p class="note" style="text-align:center">${ws.urgeNow ? "" : "Tap what you feel to unlock Stop."}</p>`;
+  else if (ws.phase === "done") box.innerHTML = `<h2 style="text-align:center">${ws.stopped ? "Session ended" : "Time! 🎉"}</h2>${head}
+    <p style="text-align:center;font-size:1.1rem;margin:10px 0">You worked <b>${ws.worked} minute${ws.worked === 1 ? "" : "s"}</b>.${ws.stopped ? " That counts." : " Well done."}</p>
+    ${ws.parked.length ? `<p class="note"><b>Parked thoughts:</b></p><ul class="note" style="padding-left:20px">${ws.parked.map(x => `<li>${esc(x)}</li>`).join("")}</ul><div class="btns"><button class="btn sm" data-wsjournal>Save them to my journal</button></div>` : ""}
+    <div class="btns" style="justify-content:center;margin-top:14px">${t && t.status === "open" ? `<button class="btn primary" data-wstaskdone>✓ Task done</button>` : ""}<button class="btn" data-wsagain>Another round</button><button class="btn" data-wsclose>Close</button></div>`;
+}
 function renderSheet() {
   if (qa) return renderQuickAdd();
   const n = editing && byId(editing); if (!n) { $("#sheet").hidden = true; return; }
@@ -1325,6 +1369,7 @@ function renderSheet() {
     ${n.kind !== "sphere" && n.kind !== "area" ? `<div class="row2">
       <div class="field"><label class="label" for="f-due">${n.kind === "goal" ? "Target date" : "Due"}</label><input type="date" id="f-due" value="${n.due || ""}"></div>
       ${n.kind !== "goal" ? `<div class="field"><span class="label">Today</span><button class="btn ${n.today ? "primary" : ""}" data-sun="${n.id}">☀ ${n.today ? "On today's list" : "Add to today"}</button></div>` : "<div></div>"}</div>` : ""}
+    ${n.kind === "task" && n.status === "open" ? `<div class="btns"><button class="btn primary" data-wsstart="${n.id}">▶ Work session</button></div>` : ""}
     <div class="field"><span class="label">Status</span><div class="seg" role="group">${["open", "done", "archived"].map(s => `<button data-status="${s}" aria-pressed="${n.status === s}">${s === "open" ? "Open" : s === "done" ? "Done" : "Archived"}</button>`).join("")}</div></div>
     ${n.kind === "task" ? `<div class="field"><span class="label">Where can I do it?</span>${ctxChips(n.ctx || [], "data-nctx")}</div>` : ""}
     <div class="field"><label class="label" for="f-notes">Notes</label><textarea id="f-notes">${esc(n.notes)}</textarea></div>
@@ -1339,7 +1384,7 @@ function renderSheet() {
 }
 
 function render() {
-  inboxDot();
+  inboxDot(); renderWs();
   const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
   ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library"].forEach(v => $("#v-" + v).hidden = v !== tab);
@@ -1369,6 +1414,16 @@ document.addEventListener("click", ev => {
   if (el.classList.contains("libitem")) return; // real links: let them open
   if (el.tagName === "A") ev.preventDefault();
   if (el.id === "nbCreate") { createFromNewBox(); return; }
+  if (ds.wsstart) { wsStart(ds.wsstart); return; }
+  if (ds.wsmins) { ws.mins = +ds.wsmins; ws.began = Date.now(); ws.end = ws.began + ws.mins * 60000; ws.phase = "run"; wsSave(); renderWs(); return; }
+  if (ds.wsstop !== undefined) { ws.phase = "stop"; ws.urgeNow = null; wsSave(); renderWs(); return; }
+  if (ds.wsurge) { ws.urgeNow = ds.wsurge; wsSave(); renderWs(); return; }
+  if (ds.wsmore !== undefined) { if (ws.urgeNow) ws.urges.push(ws.urgeNow + " (kept going)"); ws.end = Math.max(ws.end, Date.now()) + 120000; ws.phase = "run"; ws.urgeNow = null; wsSave(); renderWs(); return; }
+  if (ds.wsquit !== undefined) { if (!ws.urgeNow) return; ws.urges.push(ws.urgeNow); wsFinish(true); renderWs(); return; }
+  if (ds.wsjournal !== undefined) { state.journal.push({ id: uid(), at: nowStamp(), text: "Parked during a work session" + (byId(ws.task) ? ` on “${byId(ws.task).title}”` : "") + ":\n" + ws.parked.map(x => "- " + x).join("\n") }); ws.parked = []; save(); wsSave(); toast("Saved to your journal"); renderWs(); return; }
+  if (ds.wstaskdone !== undefined) { const n = byId(ws.task); if (n) { n.status = "done"; n.doneAt = new Date().toISOString(); logIt("done", n.id); save(); } ws = null; wsSave(); toast("Done ✓ Nice work."); render(); return; }
+  if (ds.wsagain !== undefined) { ws = { task: ws.task, phase: "pick", parked: [], urges: [] }; wsSave(); renderWs(); return; }
+  if (ds.wsclose !== undefined) { ws = null; wsSave(); render(); return; }
   if (ds.libedit) { libEdit = ds.libedit; confirmDel = false; render(); return; }
   if (ds.libcancel !== undefined) { libEdit = null; confirmDel = false; render(); return; }
   if (ds.libdel) { confirmDel = "lib" + ds.libdel; render(); return; }
@@ -1562,6 +1617,7 @@ document.addEventListener("submit", ev => {
     if (keep) { qa = { ...qa, keep: true, parent: $("#qaParent").value }; render(); $("#qaTitle").focus(); } else { qa = null; render(); } return; }
   if (ev.target.id === "addCtx") { ev.preventDefault(); const v = $("#newCtx").value.trim(); if (!v) return; state.contexts.push({ id: uid(), name: v }); save(); render(); return; }
   if (ev.target.id === "addGoal") { ev.preventDefault(); const v = $("#newGoal").value.trim(); if (!v) return; addNode("goal", v, $("#goalParent").value || null); toast("Goal added. Tap it to set a target date."); render(); return; }
+  if (ev.target.id === "wsPark") { ev.preventDefault(); const v = $("#wsParkText").value.trim(); if (!v) return; ws.parked.push(v); wsSave(); renderWs(); const b = $("#wsParkText"); if (b) b.focus(); return; }
   if (ev.target.id === "addLib") { ev.preventDefault(); const t = $("#libTitle").value.trim(), u = $("#libLink").value.trim(); if (!t || !u) return toast("Add a name and a link");
     state.library.push({ id: uid(), title: t, url: libUrl(u), note: $("#libNote").value.trim(), created: new Date().toISOString() }); save(); toast("Added " + t); render(); return; }
   if (ev.target.id === "addJournal") { ev.preventDefault(); const v = $("#jText").value.trim(); if (!v) return; state.journal.push({ id: uid(), at: nowStamp(), text: v }); save(); toast("Saved to your journal"); render(); return; }

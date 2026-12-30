@@ -62,6 +62,7 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Belongs to** *(Proposed)* | Where an item sits in the life map, shown as a full path once chosen; pick lists show just names, grouped by kind. A task can belong to several projects, all equal. | Link |
 | **Impact** *(Proposed)* | How much a task moves your life forward: for now, how many projects it helps at once (⚡). | Priority |
 | **Library** *(Proposed)* | Hand-picked outside resources (podcasts, channels, websites). **My library** holds your own links. | Reminders, Plans |
+| **Work session** *(Proposed)* | A short, timed stretch with one task. "I want to stop" asks you to name the urge first. | Focus (Behaviors) |
 | **History** *(Proposed)* | The app's dated record of what you did, kept for looking back. | Event |
 | **Jump in** *(Proposed)* | The start page's quick buttons to the things you most often begin with. | |
 | **On today's list (☀)** | You picked this item for today. | Due |

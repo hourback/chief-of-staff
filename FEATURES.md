@@ -50,6 +50,13 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   where you can do it (contexts), ☀ on today's list (on by default), optional due date.
 - **Add another** keeps the form open with the same place and contexts, for typing several in a row.
 
+### ▶ Work session 🧪 (from any open task's editor)
+- Pick 10, 15 or 25 minutes and a big countdown shows with the task's name. A **parking lot** catches stray thoughts.
+- **I want to stop** first asks what's pulling you away (tired, bored, anxious, hungry, distracted, something else);
+  then *Keep going 2 more minutes* or *Stop now*. Understanding, not a rule. Decision record #35.
+- At the end: minutes worked, parked thoughts (save them to the journal), *Task done*, *Another round*.
+  Every session goes into your history. A reload mid-session picks up where you were.
+
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
 - ⤒ move to top · ↑ / ↓ nudge · ✓ done (Done list, reopen) · tap a name to file it in the Life map.
