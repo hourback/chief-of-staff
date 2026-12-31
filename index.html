@@ -160,6 +160,14 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 #v-beh .datebar .d{flex:1;text-align:center;display:flex;flex-direction:column}
 #v-beh .datebar .d strong{font-family:var(--display);font-size:1.1rem}
 #v-beh .datebar input[type=date]{border:0;background:transparent;color:var(--muted);text-align:center;font-size:.8rem}
+#v-review .datebar{display:flex;align-items:center;gap:8px;margin-bottom:10px}#v-review .datebar button{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:40px;height:40px;font-size:1.1rem}#v-review .datebar .d{flex:1;text-align:center}
+.rvitem{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.rvitem .rvtext{flex:1;min-width:0;overflow-wrap:anywhere}
+.rvitem.done .rvtext{text-decoration:line-through;color:var(--muted)}.rvmove{display:flex;gap:4px}
+.rvtick{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--surface);font-weight:700;color:var(--accent)}
+.rvtick[aria-pressed=true]{border-color:var(--accent)}
+.rvnext{margin:8px 0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rvbig{font-size:1.25rem;font-weight:600;margin:4px 0 10px}
+.rvway{width:100%;margin:4px 0 8px}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
+.rvpast{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:var(--ink)}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
 #v-beh .bview{display:flex;flex-direction:column;gap:22px;padding-top:18px}
@@ -327,6 +335,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view" id="v-inbox" hidden></section>
   <section class="view" id="v-journal" hidden></section>
   <section class="view" id="v-library" hidden></section>
+  <section class="view" id="v-review" hidden></section>
 </div>
 <nav class="tabs" aria-label="Sections"><div class="in">
   <button data-tab="today" aria-selected="true"><span class="i">☀</span>Today</button>
@@ -387,7 +396,9 @@ const rank = k => KINDS.indexOf(k);
 // v9: contexts:[{id,name}] (where or with what a task can be done), task.ctx?:[context ids],
 //     journal:[{id, at:"YYYY-MM-DDTHH:MM", text, updated?}], log:[{at, what, ref?}] (dated history of actions, for
 //     looking back and later analysis: "who-read", "plan-open", "task-done", "commit"…), settings.where (context filter).
-const DATA_V = 11;
+// v12: reviews:[{id, day:"YYYY-MM-DD", worries:[{id,text,eased?}], musts:[{id,text,ref?(task id),done?}] (max 3),
+//     script:[{id,text,done?}] (ordered), challenges:[{id,text,way?}], well?, better?, differently?, grateful?, win?, created, updated?}]
+const DATA_V = 12;
 const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
@@ -399,7 +410,7 @@ const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load
     nodes.forEach(n => { if (n.kind !== "task" || has(n.parent)) return; const i = links.findIndex(l => l.from === n.id && l.type === "part_of" && has(l.to));
       if (i >= 0) { n.parent = links[i].to; links.splice(i, 1); } });
     return { ...s, nodes, links }; },
-  10: s => ({ ...s, library: [] }) };
+  10: s => ({ ...s, library: [] }), 11: s => ({ ...s, reviews: [] }) };
 // "Who I am" is a list of blocks. Plain text (an early preview, or an outside file) becomes one block per paragraph.
 // One line of history per meaningful action (see the one-timeline principle): never edited, only added.
 function logIt(what, ref) { state.log.push(ref ? { at: nowStamp(), what, ref } : { at: nowStamp(), what }); }
@@ -422,9 +433,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [], reviews: [] });
 let state = load() || empty();
-if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+if (!tooNew) { state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.reviews = state.reviews || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -682,6 +693,77 @@ function renderJournal() {
       ? `<div class="jentry"><textarea id="jEditText" class="whoedit" style="min-height:110px">${esc(e.text)}</textarea><div class="btns"><button class="btn sm primary" data-jsave="${e.id}">Save</button><button class="btn sm" data-jcancel>Cancel</button>${confirmDel === "j" + e.id ? `<button class="btn sm danger" data-jdelyes="${e.id}">Delete</button>` : `<button class="btn sm danger" data-jdel="${e.id}">Delete…</button>`}</div></div>`
       : `<div class="jentry"><div class="muted" style="font-size:.8rem">${e.at.slice(11, 16)} <button class="btn sm" data-jedit="${e.id}" style="height:26px;margin-left:6px">Edit</button></div><div class="jt">${esc(e.text)}</div></div>`).join("")}</div>`).join("") : `<div class="empty">${state.journal.length ? "No entry matches." : "Your entries will show here, newest first."}</div>`}</div></div>`;
 }
+// ---------- daily review ----------
+// One page per day, used through the day, not only at night: what's on my mind, my high-impact few, the script
+// (the very next small physical steps), challenges and how I'll meet them, and looking back. A day's page is only
+// created when you write something on it. Past days stay readable and editable.
+const RV_LISTS = ["worries", "musts", "script", "challenges"], RV_FIELDS = ["well", "better", "differently", "grateful", "win"], MUST_MAX = 3;
+let rvDay = null; // null = today
+const rvAddDays = (k, n) => { const d = new Date(k + "T12:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const rvOf = day => state.reviews.find(r => r.day === day);
+function rvGet(day) {
+  let r = rvOf(day);
+  if (!r) { r = { id: uid(), day, worries: [], musts: [], script: [], challenges: [], created: new Date().toISOString() }; state.reviews.push(r); logIt("review", day); }
+  return r;
+}
+const rvTouch = r => { r.updated = new Date().toISOString(); };
+const rvHas = r => r && (RV_LISTS.some(k => (r[k] || []).length) || RV_FIELDS.some(k => (r[k] || "").trim()));
+const rvNext = r => r && (r.script || []).find(s => !s.done);
+function reviewCard() {
+  const t = todayKey(), r = rvOf(t);
+  if (!rvHas(r)) return `<div class="card mr"><h2>Daily review</h2><button class="btn primary" data-tab="review">📝 Plan my day</button><p class="note">What's on your mind, your few high-impact things, and the very next small step.</p></div>`;
+  const next = rvNext(r), musts = r.musts || [];
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>My day</h2><button class="btn sm" data-tab="review">Open review</button></div>
+    ${next ? `<div class="rvnext"><span class="label">Next step</span><div class="rvbig">${esc(next.text)}</div><button class="btn primary sm" data-rvnext="${t}">✓ Done, what's next?</button></div>` : (r.script || []).length ? `<p class="note">✓ Script done for today.</p>` : ""}
+    ${musts.length ? `<div style="margin-top:8px"><span class="label">High impact</span>${musts.map(m => rvItem("musts", m, t, "", true)).join("")}</div>` : ""}</div>`;
+}
+const rvItem = (list, x, day, extra = "", noDel) => `<div class="rvitem ${x.done || x.eased ? "done" : ""}">
+  <button class="rvtick" data-rvtick="${day}|${list}|${x.id}" aria-label="${list === "worries" ? "Eased" : "Done"}" aria-pressed="${!!(x.done || x.eased)}">${x.done || x.eased ? "✓" : ""}</button>
+  <span class="rvtext">${esc(x.text)}</span>${extra}${noDel ? "" : `<button class="btn sm" data-rvdel="${day}|${list}|${x.id}" aria-label="Remove">✕</button>`}</div>`;
+const rvAdd = (list, ph, label) => `<form class="addrow rvform" data-rvlist="${list}" style="margin-top:6px"><input name="t" maxlength="160" placeholder="${ph}" autocomplete="off" aria-label="${label}"><button class="btn sm" type="submit">Add</button></form>`;
+function renderReview() {
+  const t = todayKey(), day = rvDay && rvDay <= t ? rvDay : t, r = rvOf(day) || { worries: [], musts: [], script: [], challenges: [] }, isToday = day === t;
+  const prev = rvOf(rvAddDays(day, -1));
+  const carry = prev ? (prev.worries || []).filter(w => !w.eased && !(r.worries || []).some(x => x.text === w.text)) : [];
+  const musts = r.musts || [], next = rvNext(r);
+  const open = state.nodes.filter(n => n.kind === "task" && n.status === "open" && !musts.some(m => m.ref === n.id)).sort((a, b) => impact(b) - impact(a) || a.title.localeCompare(b.title));
+  const past = state.reviews.filter(x => x.day !== day && rvHas(x)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30);
+  const field = (k, label, ph) => `<label class="label" for="rv-${k}" style="display:block;margin-top:10px">${label}</label><textarea id="rv-${k}" class="whoedit rvta" rows="2" data-rvfield="${k}" placeholder="${ph}">${esc(r[k] || "")}</textarea>`;
+  $("#v-review").innerHTML = `
+    <div class="datebar"><button data-rvday="${rvAddDays(day, -1)}" aria-label="Previous day">‹</button><div class="d"><strong>${isToday ? "Today" : fmtDayLong(day)}</strong></div><button data-rvday="${rvAddDays(day, 1)}" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
+    <div class="card"><h2>😮‍💨 On my mind</h2><p class="note">Name what's weighing on you. Writing it down is the first step to easing it. Tick it when it eases.</p>
+      ${(r.worries || []).map(w => rvItem("worries", w, day)).join("")}
+      ${carry.length ? `<div class="cchips" style="margin-top:8px"><span class="label" style="align-self:center">Still on your mind from yesterday?</span>${carry.map(w => `<button type="button" data-rvbring="${day}|${esc(w.text)}">＋ ${esc(w.text)}</button>`).join("")}</div>` : ""}
+      ${rvAdd("worries", "e.g. Waiting to hear about the apartment", "What's on your mind")}</div>
+    <div class="card"><h2>🎯 High impact today</h2><p class="note">Pick up to ${MUST_MAX} things that lift other things, not busy work. Easing a worry counts as high impact.</p>
+      ${musts.map(m => rvItem("musts", m, day)).join("")}
+      ${musts.length < MUST_MAX ? `${rvAdd("musts", "Something that really matters today", "High-impact thing")}
+        ${open.length ? `<select class="rvpick" data-rvpick="${day}" aria-label="Or pick one of your tasks"><option value="">…or pick one of your tasks</option>${open.slice(0, 60).map(n => `<option value="${n.id}">${esc(n.title)}${impact(n) > 1 ? ` (⚡ ${impact(n)})` : ""}</option>`).join("")}</select>` : ""}`
+        : `<p class="note">Three is plenty. Anything extra is a bonus.</p>`}</div>
+    <div class="card"><h2>🪜 Script</h2><p class="note">The very next small physical steps, in order. Example: get up → coffee → plug in the laptop → eat something.</p>
+      ${next ? `<div class="rvnext"><span class="label">Next step</span><div class="rvbig">${esc(next.text)}</div><button class="btn primary sm" data-rvnext="${day}">✓ Done, what's next?</button></div>` : ""}
+      ${(r.script || []).map((s, i, a) => rvItem("script", s, day, `<span class="rvmove"><button class="btn sm" data-rvup="${day}|${s.id}" ${i ? "" : "disabled"} aria-label="Move up">▲</button><button class="btn sm" data-rvdown="${day}|${s.id}" ${i < a.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button></span>`)).join("")}
+      ${!(r.script || []).length && prev && (prev.script || []).length ? `<div class="btns"><button class="btn sm" data-rvcopy="${day}">Reuse yesterday's script (${prev.script.length} steps)</button></div>` : ""}
+      ${rvAdd("script", "Next small step", "Script step")}</div>
+    <div class="card"><h2>🧱 Challenges</h2><p class="note">What might get in the way today, and how you'll meet it.</p>
+      ${(r.challenges || []).map(c => `<div class="rvch"><div class="rvitem"><span class="rvtext"><b>${esc(c.text)}</b></span><button class="btn sm" data-rvdel="${day}|challenges|${c.id}" aria-label="Remove">✕</button></div>
+        <input class="rvway" data-rvway="${day}|${c.id}" value="${esc(c.way || "")}" placeholder="How I'll meet it" aria-label="How I'll meet it"></div>`).join("")}
+      ${rvAdd("challenges", "e.g. Low energy after lunch", "Challenge")}</div>
+    <div class="card"><h2>🌙 Looking back</h2><p class="note">Any time, even mid-day. It saves as you type.</p>
+      ${field("well", "What went well", "Give yourself credit, even for small things")}
+      ${field("better", "What could go better", "No blame, just notice")}
+      ${field("differently", "What I'll do differently next time", "One small change")}
+      ${field("grateful", "I'm grateful for", "")}
+      ${field("win", "Win of the day", "")}</div>
+    ${past.length ? `<div class="card"><details><summary class="muted" style="cursor:pointer">Past reviews (${past.length})</summary>${past.map(x => `<button class="rvpast" data-rvday="${x.day}"><b>${fmtDayLong(x.day)}</b>${x.win ? ` <span class="muted">· ${esc(x.win.slice(0, 60))}</span>` : ""}</button>`).join("")}</details></div>` : ""}`;
+}
+function rvTick(day, list, id) {
+  const r = rvGet(day), x = (r[list] || []).find(y => y.id === id); if (!x) return;
+  if (list === "worries") { x.eased = !x.eased; if (x.eased) logIt("worry-eased", x.text); }
+  else { x.done = !x.done;
+    if (list === "musts" && x.done) { logIt("must-done", x.ref || x.text); const n = x.ref && byId(x.ref); if (n && n.status === "open") { n.status = "done"; n.doneAt = new Date().toISOString(); normalizePri(); logIt("task-done", n.id); } } }
+  rvTouch(r);
+}
 // ---------- library ----------
 // Curated: resources the app recommends, chosen by hand and kept here (app content, like QUOTES). My library: the user's own links.
 const LIBRARY = [
@@ -841,7 +923,7 @@ function renderToday() {
   const list = live.filter(n => isToday(n) && fits(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
     .sort((a, b) => (a.status === "done") - (b.status === "done") || (a.due || "9").localeCompare(b.due || "9"));
   const left = list.filter(n => n.status === "open").length, done = list.length - left;
-  $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
+  $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + reviewCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       <div class="cchips" style="margin:8px 0 4px"><span class="label" style="align-self:center">Where am I?</span><button data-where="" aria-pressed="${!where}">Anywhere</button>${state.contexts.map(c => `<button data-where="${c.id}" aria-pressed="${where === c.id}">${esc(c.name)}</button>`).join("")}</div>
       ${list.length ? `<div>${list.map(n => taskRow(n, t)).join("")}</div>` : `<div class="empty">${where ? "Nothing for here on today's list." : "Nothing on today's list yet. Tap ＋ Task at the top, or ☀ on any task."}</div>`}
@@ -1231,6 +1313,7 @@ function cosImport(j) {
   for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
   for (const c of j.contexts || []) if (c && c.id && c.name && !state.contexts.some(x => x.id === c.id)) state.contexts.push(c);
   for (const x of j.library || []) if (x && x.id && x.url && !state.library.some(y => y.id === x.id)) { state.library.push(x); added++; }
+  for (const x of j.reviews || []) if (x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.day || "") && !state.reviews.some(y => y.id === x.id || y.day === x.day)) { state.reviews.push(x); added++; }
   for (const x of j.journal || []) if (x && x.id && x.text && !state.journal.some(y => y.id === x.id)) { state.journal.push(x); added++; }
   if (Array.isArray(j.log)) { const seen = new Set(state.log.map(l => l.at + l.what + (l.ref || ""))); for (const l of j.log) if (l && l.at && l.what && !seen.has(l.at + l.what + (l.ref || ""))) state.log.push(l); state.log.sort((a, b) => a.at.localeCompare(b.at)); }
   for (const q of j.quotes || []) if (q && q.id && q.text && !state.quotes.some(y => y.id === q.id)) { state.quotes.push(q); added++; }
@@ -1340,10 +1423,10 @@ function renderSheet() {
 
 function render() {
   inboxDot();
-  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" ? "today" : tab; // Reminders and Plans live inside Readings
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" || tab === "review" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else if (tab === "library") renderLibrary(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library", "review"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else if (tab === "library") renderLibrary(); else if (tab === "review") renderReview(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -1367,6 +1450,16 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest("button, a"); if (!el) { if (ev.target.id === "sheet") { qa = null; editing = null; confirmDel = false; render(); } return; }
   const ds = el.dataset;
   if (el.classList.contains("libitem")) return; // real links: let them open
+  // daily review
+  if (ds.tab === "review") rvDay = null;
+  if (ds.rvday) { rvDay = ds.rvday >= todayKey() ? null : ds.rvday; render(); scrollTo(0, 0); return; }
+  if (ds.rvtick) { const [d, l, id] = ds.rvtick.split("|"); rvTick(d, l, id); save(); render(); return; }
+  if (ds.rvdel) { const [d, l, id] = ds.rvdel.split("|"), r = rvGet(d); r[l] = (r[l] || []).filter(x => x.id !== id); rvTouch(r); save(); render(); return; }
+  if (ds.rvnext) { const r = rvGet(ds.rvnext), s = rvNext(r); if (s) { s.done = true; rvTouch(r); save(); const n = rvNext(r); toast(n ? "Next: " + n.text : "🎉 Script done!"); } render(); return; }
+  if (ds.rvup || ds.rvdown) { const [d, id] = (ds.rvup || ds.rvdown).split("|"), r = rvGet(d), a = r.script, i = a.findIndex(x => x.id === id), j = i + (ds.rvup ? -1 : 1);
+    if (i >= 0 && j >= 0 && j < a.length) { [a[i], a[j]] = [a[j], a[i]]; rvTouch(r); save(); } render(); return; }
+  if (ds.rvcopy) { const r = rvGet(ds.rvcopy), p = rvOf(rvAddDays(ds.rvcopy, -1)); if (p) { r.script = p.script.map(x => ({ id: uid(), text: x.text })); rvTouch(r); save(); } render(); return; }
+  if (ds.rvbring) { const i = ds.rvbring.indexOf("|"), d = ds.rvbring.slice(0, i), text = ds.rvbring.slice(i + 1), r = rvGet(d); r.worries.push({ id: uid(), text }); rvTouch(r); save(); render(); return; }
   if (el.tagName === "A") ev.preventDefault();
   if (el.id === "nbCreate") { createFromNewBox(); return; }
   if (ds.libedit) { libEdit = ds.libedit; confirmDel = false; render(); return; }
@@ -1525,6 +1618,7 @@ document.addEventListener("click", ev => {
 });
 document.addEventListener("change", ev => {
   const el = ev.target; if (el.closest && el.closest("#v-beh")) return;
+  if (el.dataset && el.dataset.rvpick && el.value) { const r = rvGet(el.dataset.rvpick), n = byId(el.value); if (n && r.musts.length < MUST_MAX) { r.musts.push({ id: uid(), text: n.title, ref: n.id }); rvTouch(r); save(); } render(); return; }
   if (el.tagName === "SELECT" && el.value.startsWith("__new:")) { // "＋ New …": go back to what was picked, open the box
     const kind = el.value.slice(6), d = [...el.options].find(o => o.defaultSelected && !o.value.startsWith("__new:"));
     el.value = el.dataset.cur != null ? el.dataset.cur : d ? d.value : el.options[0].value; openNewBox(el, kind); return; }
@@ -1555,6 +1649,9 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
+  if (ev.target.dataset && ev.target.dataset.rvlist) { ev.preventDefault(); const l = ev.target.dataset.rvlist, v = ev.target.elements.t.value.trim(); if (!v) return;
+    const t = todayKey(), r = rvGet(rvDay && rvDay < t ? rvDay : t); if (l === "musts" && r.musts.length >= MUST_MAX) return;
+    r[l].push({ id: uid(), text: v }); rvTouch(r); save(); render(); const f = $(`form[data-rvlist="${l}"] input`); if (f) f.focus(); return; }
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
   if (ev.target.id === "qaForm") { ev.preventDefault(); const title = $("#qaTitle").value.trim(); if (!title) { toast("Name the task first"); return; }
     const n = addNode("task", title, $("#qaParent").value || null); if (qa.ctx.length) n.ctx = [...qa.ctx]; n.today = !!qa.today; n.due = $("#qaDue").value || null; save();
@@ -1586,6 +1683,10 @@ document.addEventListener("submit", ev => {
   const box = $("#newProject"); if (box) box.focus();
 });
 document.addEventListener("input", ev => {
+  if (ev.target.dataset && (ev.target.dataset.rvfield || ev.target.dataset.rvway)) { const t = todayKey(), day = rvDay && rvDay < t ? rvDay : t;
+    if (ev.target.dataset.rvfield) { const r = rvGet(day); r[ev.target.dataset.rvfield] = ev.target.value; rvTouch(r); }
+    else { const [d, id] = ev.target.dataset.rvway.split("|"), r = rvGet(d), c = r.challenges.find(x => x.id === id); if (c) { c.way = ev.target.value; rvTouch(r); } }
+    save(); return; }
   if (ev.target.dataset && ev.target.dataset.qelname !== undefined && qel) { qel.files[+ev.target.dataset.qelname].name = ev.target.value; return; }
   if (ev.target.dataset && ev.target.dataset.qeltags !== undefined && qel) { qel.files[+ev.target.dataset.qeltags].tags = ev.target.value; return; }
   if (ev.target.id === "taskSearch") { taskQuery = ev.target.value; renderTasks(); const n = $("#taskSearch"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; }

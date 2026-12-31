@@ -80,6 +80,15 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   It starts as "🚀 Get me going" (your old getting-going reminders). A checkbox hides it. See issue #15.
 - 🗓 One-time bulk import of your existing reminders (Todoist, Docs, Trello), done by Sophie, not a user feature.
 
+### 📝 Daily review 🧪 (start page: "Plan my day", then a "My day" card)
+- One page per day, used all day, not only at night. Data v12 (`reviews`, safety copy first). Decision record #42.
+- 😮‍💨 **On my mind**: write what's weighing on you, tick it when it eases. Yesterday's un-eased worries are offered again.
+- 🎯 **High impact today**: up to 3 things (type one or pick one of your tasks; ticking a picked task marks it done).
+- 🪜 **Script**: the very next small physical steps, in order. A big *Next step* with "✓ Done, what's next?" (also on the
+  start page). Reorder steps; reuse yesterday's script in one tap.
+- 🧱 **Challenges** and how you'll meet them. 🌙 **Looking back**: went well, could go better, do differently, grateful,
+  win of the day (saves as you type). Past days: arrows or the Past reviews list.
+
 ### 📓 Journal 🧪 (from Jump in)
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
 - Tap Edit to change or delete one. Search appears once you have more than 3.
