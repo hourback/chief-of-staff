@@ -102,6 +102,11 @@ affirmations, Beck Diet Solution tools.
 - Work session (#35): `ws` state in localStorage `chief-of-staff-v1-ws` {task, phase pick|run|stop|done, mins, began, end,
   parked[], urges[]}; overlay `#ws` (`renderWs`, 1 s tick from `end`). Finished sessions: `state.log` {what:"work", ref, mins,
   planned, urges, parked, stopped}. No data-format change.
+- Sync (#48, step 1): Supabase table `public.sync`, ONE row per user {user_id, device, payload (wholeApp), updated_at set by
+  trigger}. RLS own row. Code in behaviors.js (`syncNow`, `push`, `takeCopy`): device id + last seen `updated_at` + content
+  fingerprint in `tally-ledger-v1-cloud`; pushes are PATCH `updated_at=eq.<seen>` (optimistic lock). Taking a copy saves
+  `chief-of-staff-v1-before-sync` first. index.html hooks: `appReplace` (cosReplace), `appEmpty`, `onSync`; `save()` calls
+  `Behaviors.changed()`. Conflict card `#syncAsk`. Hourly backups to `public.backups` unchanged.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

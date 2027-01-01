@@ -111,6 +111,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 ## ⚙ Data (button at the top right) ✅ (🧪 one backup for everything)
 - Counts of everything, **Export backup (everything)**: one file with the whole app, Behaviors included.
 - 🧪 **Cloud backup** for the whole app (same sign-in as Tally Ledger's): back up now, restore latest, automatic hourly.
+- 🧪 **Sync between devices** (step 1, decision record #48): every signed-in device sends the whole app a few seconds after a change,
+  and checks for a newer copy when opened or brought back into view (and every minute while open). With no unsent changes of its own,
+  it takes the newer copy by itself (safety copy first); if both devices changed, it asks which copy to keep. Step 2 (merge item by item) comes later.
 - **Import** (merges, never deletes; also takes old Tally Ledger backups and CSVs), **Erase everything** (with confirm).
 - Behaviors as CSV, for spreadsheets.
 - 🧪 **Storage used**: how much of the phone's ~5 MB for this website the app uses, safety copies included.
