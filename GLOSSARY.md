@@ -132,6 +132,9 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 |---|---|
 | **On this device** | Your data is stored on your phone, not on a server. |
 | **Sync** *(Proposed)* | Keeping your devices on the same copy of your data, by themselves. |
+| **Daily review** | One page per day: what's on my mind, high impact today, script, challenges, looking back. Used all day. | Daily plan (that was the working name) |
+| **Script** *(Proposed)* | The very next small physical steps, in order, on the daily review. | |
+| **High impact** *(Proposed)* | The few things today that lift other things (easing a worry counts). At most 3. | Must-dos |
 | **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
 | **Inbox** *(Proposed)* | Suggested changes from a helper you trust, waiting for you to Apply or Skip. | Reminders |
 | **About** *(Proposed)* | The ⓘ page: what the app is, privacy, how to report a bug or suggest a feature, docs. |
