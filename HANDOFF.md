@@ -101,8 +101,11 @@ affirmations, Beck Diet Solution tools.
   `state.library` [{id,title,url,note,created}]. Impact: `impact(n)` = projects/goals a task belongs to; chip at 2+.
 - Commitment (behaviors data v5): focus {why, goal {hits, of}|{days}, on [weekdays], met, endReason}; `progress(f, t)` counts
   hits over the last `of` applicable days since start (negative = clean day; today only once logged). `state.parked`.
-  Behavior `keystone: true` = lasting 🔑 mark (any number). The focus's behavior = "current keystone" (`CURRENT_KS` label).
-  Start-page card: `keystoneCard()` in index.html via `Behaviors.keystone()` / `keystoneTick(id)`.
+  Behavior `keystone: true` = lasting 🔑 mark (outsized-impact behaviors). Focus behavior: focus `mode: "boost"` holds ONE
+  behavior; all behaviors count, it counts `xOn(f, d)` times (`xs` [{from, x}], default `FOCUS_X` = 3) via `mult()` in
+  `dayPoints`. Focuses without `mode` are the old rule (only their behaviors count: `counts()`), kept for their days.
+  Label `FOCUS_WORD`. Start-page card: `focusNowCard()` in index.html via `Behaviors.focusNow()` ({empty:true} = ask to
+  pick one) / `focusTick(id)` / `manage()`.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

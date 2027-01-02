@@ -33,6 +33,9 @@ let memoryOnly = false;
 // v4: focuses = [{id, start, end (last day, or null while running), behaviors: [ids]}].
 // v5: focuses may carry why, goal ({hits, of} | {days}), on ([weekdays]), met (goal reached when ended), endReason;
 //     parked = [{id, text, at}] (ideas waiting until the current focus is done).
+//     A focus with mode "boost" holds ONE behavior, the focus behavior: every behavior counts as usual and the focus
+//     behavior's points are multiplied by xs ([{from, x}], dated like points). Focuses without a mode are from before
+//     (only their behaviors count on their days) and keep that rule, so past days never change.
 const DATA_V = 5;
 const MIGRATE = { 1: s => s /* v2 only adds optional fields */, 2: s => s /* v3 only adds optional weights */, 3: s => ({ ...s, focuses: [] }), 4: s => ({ ...s, parked: [] }) };
 let tooNew = false; // data written by a newer app version: never overwrite it
@@ -75,14 +78,18 @@ function setWeight(b, pts) {
   w.push({ from: t, pts }); b.w = w; return true;
 }
 // ---------- focus ----------
-// A focus is a chosen set of behaviors. On days inside a focus, only those behaviors count toward points,
-// averages and charts; the others can still be logged, but score nothing. Focus days keep their scores
-// after the focus ends (like a points change: the past never changes).
+// A focus is the one behavior you're building right now: the focus behavior. It always counts extra (×3 unless you
+// change it); every other behavior counts as usual. There should always be one: the app asks you to pick one when none
+// is running. Older focuses (no mode) were sets of behaviors where only they counted; their days keep that rule.
 const focusOn = d => (state.focuses || []).find(f => f.start <= d && (!f.end || d <= f.end));
 // Commitment (v5): a focus may carry why (text), goal ({hits, of}: done on `hits` of the last `of` days it applies,
 // or {days}: keep it going that many days), and on ([weekdays 0-6] it applies; missing = every day). "Done" for a negative
 // behavior means a clean day. Today counts only once it has an entry (so an unfinished day never drags the count down).
-const CURRENT_KS = "current keystone"; // the one behavior being committed to (the running focus); one place to rename it
+const FOCUS_WORD = "focus behavior"; // the one behavior being built right now; one place to rename it
+const FOCUS_X = 3; // default extra weight of the focus behavior (a setting on the focus card)
+const isBoost = f => !!f && f.mode === "boost";
+const xOn = (f, d) => { let x = FOCUS_X; for (const v of f.xs || []) if (v.from <= d) x = v.x; return x; };
+const fmtX = x => "×" + (Math.round(x * 10) / 10);
 const applies = (f, d) => !f.on || !f.on.length || f.on.includes(parseKey(d).getDay());
 const hitOn = (b, d) => has(b.id, d) === (b.polarity === "pos");
 const goalText = f => !f.goal ? "" : f.goal.days ? `keep it going for ${f.goal.days} days` : `done on ${f.goal.hits} of the last ${f.goal.of} days${f.on && f.on.length && f.on.length < 7 ? " it applies" : ""}`;
@@ -98,9 +105,11 @@ function progress(f, t) {
   });
   return { met: rows.length > 0 && rows.every(r => r.hits >= f.goal.hits), rows };
 }
-const counts = (bId, d) => { const f = focusOn(d); return !f || f.behaviors.includes(bId); };
-// Raw points for a day: positives earn, slips cost; counts multiply. Archived behaviors still count (history).
-const dayPoints = d => state.behaviors.reduce((sum, b) => sum + (counts(b.id, d) ? (b.polarity === "pos" ? 1 : -1) * ptsOn(b, d) * countOf(b.id, d) : 0), 0);
+const counts = (bId, d) => { const f = focusOn(d); return !f || isBoost(f) || f.behaviors.includes(bId); }; // only old-style focuses leave behaviors out
+const mult = (bId, d) => { const f = focusOn(d); return isBoost(f) && f.behaviors.includes(bId) ? xOn(f, d) : 1; };
+// Raw points for a day: positives earn, slips cost; counts multiply; the focus behavior counts extra.
+// Archived behaviors still count (history).
+const dayPoints = d => state.behaviors.reduce((sum, b) => sum + (counts(b.id, d) ? (b.polarity === "pos" ? 1 : -1) * ptsOn(b, d) * mult(b.id, d) * countOf(b.id, d) : 0), 0);
 // A logged day has at least one entry that counts (inside a focus: a focus behavior).
 const loggedDay = d => state.entries.some(e => e.d === d && counts(e.b, d));
 const fmtPts = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(Math.round(n * 10) / 10);
@@ -155,24 +164,27 @@ function renderToday() {
   $("#b-dayLabel").textContent = day === t ? "Today" : day === addDays(t, -1) ? "Yesterday" : fmtDay(day);
   $("#b-dayPick").value = day; $("#b-dayPick").max = t;
   $("#b-nextDay").disabled = day >= t;
-  const f = focusOn(day), all = active(), list = f ? all.filter(b => f.behaviors.includes(b.id)) : all, outside = f ? all.filter(b => !f.behaviors.includes(b.id)) : [];
+  const f = focusOn(day), old = f && !isBoost(f), all = active(), fid = isBoost(f) ? f.behaviors[0] : null;
+  const list = old ? all.filter(b => f.behaviors.includes(b.id)) : all.slice().sort((a, b) => (b.id === fid) - (a.id === fid)), outside = old ? all.filter(b => !f.behaviors.includes(b.id)) : [];
   const pos = list.filter(b => b.polarity === "pos"), neg = list.filter(b => b.polarity === "neg");
   const posDone = pos.filter(b => has(b.id, day)).length, negDone = neg.filter(b => has(b.id, day)).length;
   const strip = b => { let s = ""; for (let i = 13; i >= 0; i--) { const d = addDays(day, -i); s += `<i class="${has(b.id, d) ? "on " : ""}${b.polarity[0]}${i === 0 ? " cur" : ""}" title="${fmtDay(d)}"></i>`; } return s; };
   const rows = (arr, onTxt, offTxt) => arr.length ? arr.map(b => {
     const on = has(b.id, day), st = streaks(b, day);
     const pw = ptsOn(b, day), wTxt = pw === 1 ? "" : `${b.polarity === "pos" ? "+" : "−"}${pw} pts`;
-    const meta = [wTxt, b.polarity === "pos" ? (st.cur ? `${st.cur}-day streak` : "") : `${st.cur} clean day${st.cur === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
-    return `<div class="row"><div style="min-width:0"><div class="name">${esc(b.name)}</div>
+    const meta = [b.id === fid ? `🎯 focus behavior · counts ${fmtX(xOn(f, day))}` : "", wTxt, b.polarity === "pos" ? (st.cur ? `${st.cur}-day streak` : "") : `${st.cur} clean day${st.cur === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+    return `<div class="row${b.id === fid ? " isfocus" : ""}"><div style="min-width:0"><div class="name">${esc(b.name)}</div>
       <div class="strip" aria-hidden="true">${strip(b)}</div>${meta ? `<div class="muted" style="font-size:.78rem;margin-top:4px">${meta}</div>` : ""}</div>
       ${isCount(b) ? `<div class="cnt ${b.polarity[0]}" role="group" aria-label="${esc(b.name)} count"><button data-dec="${b.id}" aria-label="One less"${on ? "" : " disabled"}>−</button><output aria-live="polite">${countOf(b.id, day)}</output><button class="inc" data-inc="${b.id}" aria-label="One more">+</button></div>`
         : `<button class="tog ${b.polarity[0]}${on ? " on" : ""}" data-toggle="${b.id}" aria-pressed="${on}">${on ? "✓ " + onTxt : offTxt}</button>`}</div>`;
   }).join("") : `<div class="empty">Nothing here yet. Add one below.</div>`;
   $("#b-v-today").innerHTML = `
-    ${f ? `<div class="focusbar">🎯 <b>Focus</b> since ${fmtDay(f.start)}${f.end ? ` to ${fmtDay(f.end)}` : ""}: only ${list.length} behavior${list.length === 1 ? "" : "s"} count${list.length === 1 ? "s" : ""}.${!f.end ? ` <button class="btn sm" data-sub="data">Manage</button>` : ""}${(() => { const pr = !f.end && progress(f, todayKey()); return pr ? `<div class="fmini">${pr.met ? "🎉 Goal reached! " : "🏁 "}${pr.rows.map(r => `${esc(r.name)}: ${r.text}`).join(" · ")}</div>` : ""; })()}</div>` : ""}
+    ${isBoost(f) ? (() => { const fb = byId(fid), pr = !f.end && progress(f, todayKey()); return `<div class="focusbar"><span>🎯 <b>Focus behavior: ${fb ? esc(fb.name) : "?"}</b> counts ${fmtX(xOn(f, day))}; everything else counts as usual.</span>${!f.end ? ` <button class="btn sm" data-sub="data">Manage</button>` : ""}${pr ? `<div class="fmini">${pr.met ? "🎉 Goal reached! " : "🏁 "}${pr.rows.map(r => r.text).join(" · ")}</div>` : ""}</div>`; })()
+      : f ? `<div class="focusbar">🎯 <b>Focus</b> since ${fmtDay(f.start)}${f.end ? ` to ${fmtDay(f.end)}` : ""}: only ${list.length} behavior${list.length === 1 ? "" : "s"} count${list.length === 1 ? "s" : ""}.${!f.end ? ` <button class="btn sm" data-sub="data">Manage</button>` : ""}${(() => { const pr = !f.end && progress(f, todayKey()); return pr ? `<div class="fmini">${pr.met ? "🎉 Goal reached! " : "🏁 "}${pr.rows.map(r => `${esc(r.name)}: ${r.text}`).join(" · ")}</div>` : ""; })()}</div>`
+      : day === t && all.length ? `<div class="focusbar"><span>🎯 <b>No focus behavior yet.</b> Pick the one behavior that matters most right now.</span> <button class="btn sm" data-sub="data">Pick one</button></div>` : ""}
     <div class="daysum"><span class="chip x">⭐ ${fmtPts(dayPoints(day))} pts</span><span class="chip p">+${posDone} of ${pos.length} done</span><span class="chip ${negDone ? "n" : "x"}">${negDone ? "−" + negDone + " slipped" : "no slips"}</span></div>
-    ${f && !pos.length ? "" : `<div class="group"><div class="group-head"><h2>Build</h2><span class="label">positive</span></div><div class="rows">${rows(pos, "Done", "Did it")}</div></div>`}
-    ${f && !neg.length ? "" : `<div class="group"><div class="group-head"><h2>Avoid</h2><span class="label">negative</span></div><div class="rows">${rows(neg, "Slipped", "Slipped?")}</div></div>`}
+    ${old && !pos.length ? "" : `<div class="group"><div class="group-head"><h2>Build</h2><span class="label">positive</span></div><div class="rows">${rows(pos, "Done", "Did it")}</div></div>`}
+    ${old && !neg.length ? "" : `<div class="group"><div class="group-head"><h2>Avoid</h2><span class="label">negative</span></div><div class="rows">${rows(neg, "Slipped", "Slipped?")}</div></div>`}
     ${outside.length ? `<details class="group outside"><summary>Outside the focus (${outside.length}): log them for the record, they score nothing</summary><div class="rows">${rows(outside, "Logged", "Log it")}</div></details>` : ""}
     <div class="group"><h3>Add a behavior</h3>
       <form class="add" id="b-addForm"><input type="text" id="b-newName" placeholder="e.g. Meditate 10 min" maxlength="60" required>
@@ -453,6 +465,11 @@ function cloudCard() {
     <div><button class="btn sm" id="b-cloudOut">Sign out</button></div></div>`;
 }
 
+const focusHelp = `<details class="fhelp"><summary class="muted" style="cursor:pointer;font-size:.88rem">Behavior, focus behavior, keystone: what's the difference?</summary>
+  <p class="note"><b>Behavior:</b> anything you do (or avoid) again and again and track here. Every one you log counts toward your points.</p>
+  <p class="note"><b>Focus behavior:</b> the <b>one</b> behavior you're building right now. It counts extra, sits at the top of the start page, and can have a goal. There's always one; when it's part of you, pick the next.</p>
+  <p class="note"><b>Keystone (🔑):</b> a behavior with an outsized effect on the rest of your life. A lasting label you give it yourself, whether or not you're working on it now. A keystone makes a good focus behavior.</p>
+  <p class="note">Example: focus behavior <i>Shower first</i> (1 point ×3) + <i>Read</i> (+1) + one <i>Caffeine</i> slip (−1) = <b>+3</b> for the day.</p></details>`;
 function focusCard() {
   const t = todayKey(), f = focusOn(t), past = state.focuses.filter(x => x.end && x.end < t).sort((a, b) => b.start.localeCompare(a.start));
   const names = ids => ids.map(id => byId(id)).filter(Boolean).map(b => esc(b.name)).join(", ");
@@ -467,22 +484,30 @@ function focusCard() {
       ? (pr && !pr.met && f.goal ? `<div class="endwhy"><p class="note"><b>The goal isn't reached yet.</b> Switching before a habit settles is the pattern we're breaking. If a new idea is pulling you, park it above instead.</p>
           <label class="label" for="b-endWhy">Why end now? (needed to end early)</label><input id="b-endWhy" maxlength="160" autocomplete="off">
           <div class="btns"><button class="btn sm" data-cancel>Keep going 💪</button><button class="btn sm danger" id="b-endFocusYes" disabled>End focus early</button></div></div>`
-        : `<div class="btns"><button class="btn sm danger" id="b-endFocusYes">End focus${f.start < t ? " (all behaviors count from today)" : ""}</button><button class="btn sm" data-cancel>Keep going</button></div>`)
+        : `<div class="btns"><button class="btn sm danger" id="b-endFocusYes">End focus${!isBoost(f) && f.start < t ? " (all behaviors count from today)" : ""}</button><button class="btn sm" data-cancel>Keep going</button></div>`)
       : `<div class="btns"><button class="btn sm" id="b-endFocus">End focus</button></div>`;
-    return `<div class="card"><h2>🎯 Focus</h2>
-      <p class="note">Since ${fmtDay(f.start)}, only these count toward points, averages and charts: <b>${names(f.behaviors)}</b>.</p>
+    const xNow = xOn(f, t);
+    return `<div class="card"><h2>🎯 Focus behavior</h2>
+      ${isBoost(f) ? `<p class="fname"><b>${names(f.behaviors)}</b> <span class="muted">since ${fmtDay(f.start)}</span></p>
+      <p class="note">It counts <b>${fmtX(xNow)}</b> its points every day; every other behavior counts as usual.</p>
+      <div class="fx"><label class="label" for="b-fX">Focus behavior counts</label> ×<input type="number" id="b-fX" value="${xNow}" min="1" max="10" step="0.5" inputmode="decimal"><button class="btn sm" id="b-fXSave">Save</button></div>
+      <p class="note">A change counts from today; past days keep their scores.</p>`
+      : `<p class="note">Since ${fmtDay(f.start)}, only these count toward points, averages and charts: <b>${names(f.behaviors)}</b>.</p>
+      <p class="note">This focus uses the old rule (only its behaviors count). End it to pick one focus behavior: then everything counts again, and the focus behavior counts extra. Days so far keep their scores.</p>`}
       ${f.why ? `<p class="fwhy">“${esc(f.why)}”</p>` : ""}
       ${goal ? `<p class="note">🏁 Goal: ${goal}</p>` : ""}
-      ${pr ? `<div class="fprog">${pr.met ? `<p><b>🎉 Goal reached!</b> It's becoming part of you, and it stays a 🔑 keystone. End the focus to pick your next ${CURRENT_KS}, or keep going.</p>` : ""}${pr.rows.map(r => `<div class="fbar"><span>${esc(r.name)}</span><span class="muted">${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>` : ""}
+      ${pr ? `<div class="fprog">${pr.met ? `<p><b>🎉 Goal reached!</b> It's becoming part of you, and it stays a 🔑 keystone. End the focus to pick your next ${FOCUS_WORD}, or keep going.</p>` : ""}${pr.rows.map(r => `<div class="fbar"><span>${isBoost(f) ? "Goal" : esc(r.name)}</span><span class="muted">${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>` : ""}
       ${endUi}
       ${parked}
-      <p class="note">Focus days keep their scores after the focus ends. To change the set, end this focus and start a new one.</p>${hist}</div>`;
+      <p class="note">Focus days keep their scores after the focus ends. To change it, end this focus and pick a new one.</p>${hist}${focusHelp}</div>`;
   }
   const list = active(), dow = ["S", "M", "T", "W", "T", "F", "S"];
-  return `<div class="card"><h2>🎯 Focus</h2>
-      <p class="note">Pick your <b>${CURRENT_KS}</b>: the one behavior that matters most right now (one is best) and stick with it until it's part of you. Until you end the focus, only it counts toward points, averages and charts. Nothing is archived or deleted, and you can still log the rest.</p>
-      ${list.length ? `<div class="fpick">${list.slice().sort((a, b) => !!b.keystone - !!a.keystone).map(b => `<label><input type="checkbox" data-fpick="${b.id}"><span>${b.keystone ? "🔑 " : ""}${esc(b.name)}</span></label>`).join("")}</div>
-      <p class="note">🔑 = your keystones (mark them in the list below). Your next current keystone is a good pick from these.</p>
+  const lastX = (state.focuses.filter(isBoost).slice(-1).map(x => xOn(x, t))[0]) || FOCUS_X;
+  return `<div class="card"><h2>🎯 Focus behavior</h2>
+      <p class="note">${list.length ? "<b>You don't have a focus behavior right now.</b> " : ""}Pick the <b>one</b> behavior that matters most right now and stick with it until it's part of you. It counts extra toward your points; every other behavior still counts as usual.</p>
+      ${list.length ? `<div class="fpick">${list.slice().sort((a, b) => !!b.keystone - !!a.keystone).map(b => `<label><input type="radio" name="b-fpick" data-fpick="${b.id}"><span>${b.keystone ? "🔑 " : ""}${esc(b.name)}</span></label>`).join("")}</div>
+      <p class="note">🔑 = your keystones (mark them in the list below): behaviors with an outsized effect on the rest of your life. A keystone makes a good focus behavior.</p>
+      <div class="fx"><label class="label" for="b-fX">It counts</label> ×<input type="number" id="b-fX" value="${lastX}" min="1" max="10" step="0.5" inputmode="decimal"> <span class="muted">its points</span></div>
       <label class="label" for="b-fWhy" style="display:block;margin-top:10px">Why this, why now? (optional)</label><input id="b-fWhy" maxlength="160" autocomplete="off" placeholder="e.g. Everything goes better when I start early" style="width:100%">
       <span class="label" style="display:block;margin-top:10px">Stick with it until…</span>
       <div class="fgoal">
@@ -494,8 +519,8 @@ function focusCard() {
       <p class="note">A missed day doesn't reset anything: "10 of the last 14" leaves room for real life. Days it doesn't apply (like town days) aren't counted.</p>
       <label class="label" for="b-fStart" style="display:block;margin-top:10px">First day</label><input type="date" id="b-fStart" value="${t}" max="${t}" aria-label="First day of the focus">
       <p class="note">Already started? Pick the real first day, then fill in past days on the Log (‹ arrows).</p>
-      <div class="btns"><button class="btn primary" id="b-startFocus">Start focus</button></div>` : `<p class="note">Add behaviors first.</p>`}
-      ${parked}${hist}</div>`;
+      <div class="btns"><button class="btn primary" id="b-startFocus">Start my focus behavior</button></div>` : `<p class="note">Add behaviors first.</p>`}
+      ${parked}${hist}${focusHelp}</div>`;
 }
 
 function renderData() {
@@ -554,18 +579,22 @@ root.addEventListener("click", async ev => {
   switch (el.id) {
     case "b-prevDay": day = addDays(day, -1); render(); break;
     case "b-nextDay": if (day < todayKey()) { day = addDays(day, 1); render(); } break;
-    case "b-startFocus": { const ids = [...root.querySelectorAll("[data-fpick]:checked")].map(x => x.dataset.fpick);
-      if (!ids.length) { toast("Tick at least one behavior"); break; }
+    case "b-startFocus": { const ids = [...root.querySelectorAll("[data-fpick]:checked")].map(x => x.dataset.fpick).slice(0, 1);
+      if (!ids.length) { toast("Pick one behavior"); break; }
       const g = (root.querySelector('[name="b-fGoal"]:checked') || {}).value, num = (id, lo, hi, dflt) => { const v = Math.round(+$(id).value); return v >= lo && v <= hi ? v : dflt; };
       const st = $("#b-fStart").value, t0 = todayKey(), start = /^\d{4}-\d{2}-\d{2}$/.test(st) && st <= t0 && !state.focuses.some(x => x.end && x.end >= st) ? st : t0;
-      const nf = { id: uid(), start, end: null, behaviors: ids }, why = $("#b-fWhy").value.trim(); if (why) nf.why = why;
+      const xv = +$("#b-fX").value, nf = { id: uid(), start, end: null, mode: "boost", behaviors: ids, xs: [{ from: start, x: xv >= 1 && xv <= 10 ? xv : FOCUS_X }] }, why = $("#b-fWhy").value.trim(); if (why) nf.why = why;
       if (g === "hits") { const of = num("#b-fOf", 1, 90, 14); nf.goal = { hits: Math.min(of, num("#b-fHits", 1, 60, 10)), of }; } else if (g === "days") nf.goal = { days: num("#b-fDays", 1, 365, 30) };
       const on = [...root.querySelectorAll("[data-fdow]:checked")].map(x => +x.dataset.fdow); if (!on.length) { toast("Pick at least one day it applies"); break; } if (on.length < 7) nf.on = on;
-      state.focuses.push(nf); save(); render(); toast(`🎯 Focus started: ${ids.length} behavior${ids.length === 1 ? " counts" : "s count"}`); break; }
+      state.focuses.push(nf); save(); render(); toast(`🎯 Focus behavior: ${byId(ids[0]).name}`); break; }
+    case "b-fXSave": { const t = todayKey(), f = focusOn(t), v = +$("#b-fX").value; if (!isBoost(f) || f.end) break;
+      if (!(v >= 1 && v <= 10)) { toast("Pick a number from 1 to 10"); break; }
+      if (xOn(f, t) !== v) { f.xs = (f.xs || []).filter(x => x.from < t); if (!f.xs.length && f.start < t) f.xs.push({ from: f.start, x: FOCUS_X }); f.xs.push({ from: t, x: v }); save(); }
+      render(); toast(`Focus behavior counts ${fmtX(v)} from today`); break; }
     case "b-endFocus": pendingConfirm = "endfocus"; render(); break;
     case "b-endFocusYes": { const t = todayKey(), f = focusOn(t);
       if (f) { const pr = progress(f, t); if (pr && pr.met) f.met = true; else if (f.goal) { const w = $("#b-endWhy"); if (!w || !w.value.trim()) break; f.endReason = w.value.trim(); } if (f.start >= t) state.focuses = state.focuses.filter(x => x !== f); else f.end = addDays(t, -1); } // started today: just remove it
-      pendingConfirm = null; save(); render(); toast("Focus ended. All behaviors count again."); break; }
+      pendingConfirm = null; save(); render(); toast("Focus ended. Pick your next focus behavior when you're ready."); break; }
     case "b-clearExample": state = fresh(); reindex(); save(); render(); toast("Cleared. Add your first behavior below."); break;
   }
 });
@@ -610,16 +639,18 @@ return {
   show() { if (!mounted) return; reload(); render(); autoBackup(); },
   // ---- used by the app's ⚙ Data view: one backup for everything ----
   data() { return { version: DATA_V, behaviors: state.behaviors, entries: state.entries, focuses: state.focuses, parked: state.parked }; },
-  // ---- keystone card on the start page: the running focus, one tap to mark today done ----
-  keystone() {
+  // ---- focus behavior card on the start page: the running focus, one tap to mark today done ----
+  // null = nothing to show (no behaviors yet); { empty: true } = no focus behavior: ask the person to pick one.
+  focusNow() {
     if (!mounted) return null; reload();
-    const t = todayKey(), f = focusOn(t); if (!f || f.end) return null;
+    const t = todayKey(), f = focusOn(t); if (!f || f.end) return active().length ? { empty: true, label: FOCUS_WORD } : null;
     const pr = progress(f, t);
-    return { label: CURRENT_KS, why: f.why || "", goal: goalText(f), met: !!(pr && pr.met),
+    return { label: FOCUS_WORD, old: !isBoost(f), x: isBoost(f) ? xOn(f, t) : null, why: f.why || "", goal: goalText(f), met: !!(pr && pr.met),
       items: f.behaviors.map(byId).filter(Boolean).map(b => ({ id: b.id, name: b.name, pos: b.polarity === "pos", done: has(b.id, t), count: isCount(b) })),
       rows: pr ? pr.rows.map(r => ({ name: r.name, text: r.text, frac: r.frac })) : [] };
   },
-  keystoneTick(id) { const b = byId(id); if (!b) return; if (isCount(b)) bump(id, todayKey(), 1); else toggle(id, todayKey()); render(); },
+  manage() { sub = "data"; pendingConfirm = null; saveUi(); }, // the start page's Manage button opens Behaviors › Manage
+  focusTick(id) { const b = byId(id); if (!b) return; if (isCount(b)) bump(id, todayKey(), 1); else toggle(id, todayKey()); render(); },
   summary() { return `${state.behaviors.length} behaviors · ${state.entries.length} behavior entries${state.focuses.length ? ` · ${state.focuses.length} focuses` : ""}`; },
   csv: () => toCSV(),
   importText(text) { const m = importText(text); render(); return m; }, // throws a readable Error when the text isn't usable
