@@ -166,7 +166,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .rvtick{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--surface);font-weight:700;color:var(--accent)}
 .rvtick[aria-pressed=true]{border-color:var(--accent)}
 .rvnext{margin:8px 0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rvbig{font-size:1.25rem;font-weight:600;margin:4px 0 10px}
-.rvway{width:100%;margin:4px 0 8px}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
+.rvway{width:100%;margin:4px 0 8px}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
 .rvpast{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:var(--ink)}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
@@ -694,8 +694,9 @@ function renderJournal() {
       : `<div class="jentry"><div class="muted" style="font-size:.8rem">${e.at.slice(11, 16)} <button class="btn sm" data-jedit="${e.id}" style="height:26px;margin-left:6px">Edit</button></div><div class="jt">${esc(e.text)}</div></div>`).join("")}</div>`).join("") : `<div class="empty">${state.journal.length ? "No entry matches." : "Your entries will show here, newest first."}</div>`}</div></div>`;
 }
 // ---------- daily review ----------
-// One page per day, used through the day, not only at night: what's on my mind, my high-impact few, the script
-// (the very next small physical steps), challenges and how I'll meet them, and looking back. A day's page is only
+// One page per day, done in one sitting and used through the day: a short look back at YESTERDAY (went well, could have
+// gone better, do differently, yesterday's win), what I'm grateful for, then TODAY: what's on my mind, my high-impact few,
+// challenges and how I'll meet them, and the script (the very next small physical steps). No evening check-in. A day's page is only
 // created when you write something on it. Past days stay readable and editable.
 const RV_LISTS = ["worries", "musts", "script", "challenges"], RV_FIELDS = ["well", "better", "differently", "grateful", "win"], MUST_MAX = 3;
 let rvDay = null; // null = today
@@ -731,6 +732,14 @@ function renderReview() {
   const field = (k, label, ph) => `<label class="label" for="rv-${k}" style="display:block;margin-top:10px">${label}</label><textarea id="rv-${k}" class="whoedit rvta" rows="2" data-rvfield="${k}" placeholder="${ph}">${esc(r[k] || "")}</textarea>`;
   $("#v-review").innerHTML = `
     <div class="datebar"><button data-rvday="${rvAddDays(day, -1)}" aria-label="Previous day">‹</button><div class="d"><strong>${isToday ? "Today" : fmtDayLong(day)}</strong></div><button data-rvday="${rvAddDays(day, 1)}" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
+    <div class="card"><h2>🔙 Looking back at yesterday</h2><p class="note">${fmtDayLong(rvAddDays(day, -1))}. A quick look back, then on to today. It saves as you type.</p>
+      ${field("well", "What went well", "Give yourself credit, even for small things")}
+      ${field("better", "What could have gone better", "No blame, just notice")}
+      ${field("differently", "What I'll do differently", "One small change")}
+      ${field("win", "Yesterday's win", "")}</div>
+    <div class="card"><h2>🙏 Grateful</h2>
+      ${field("grateful", "I'm grateful for", "")}</div>
+    <p class="label rvsec">${isToday ? "Today" : fmtDayLong(day)}</p>
     <div class="card"><h2>😮‍💨 On my mind</h2><p class="note">Name what's weighing on you. Writing it down is the first step to easing it. Tick it when it eases.</p>
       ${(r.worries || []).map(w => rvItem("worries", w, day)).join("")}
       ${carry.length ? `<div class="cchips" style="margin-top:8px"><span class="label" style="align-self:center">Still on your mind from yesterday?</span>${carry.map(w => `<button type="button" data-rvbring="${day}|${esc(w.text)}">＋ ${esc(w.text)}</button>`).join("")}</div>` : ""}
@@ -740,21 +749,15 @@ function renderReview() {
       ${musts.length < MUST_MAX ? `${rvAdd("musts", "Something that really matters today", "High-impact thing")}
         ${open.length ? `<select class="rvpick" data-rvpick="${day}" aria-label="Or pick one of your tasks"><option value="">…or pick one of your tasks</option>${open.slice(0, 60).map(n => `<option value="${n.id}">${esc(n.title)}${impact(n) > 1 ? ` (⚡ ${impact(n)})` : ""}</option>`).join("")}</select>` : ""}`
         : `<p class="note">Three is plenty. Anything extra is a bonus.</p>`}</div>
+    <div class="card"><h2>🧱 Challenges</h2><p class="note">What might get in the way today, and how you'll meet it.</p>
+      ${(r.challenges || []).map(c => `<div class="rvch"><div class="rvitem"><span class="rvtext"><b>${esc(c.text)}</b></span><button class="btn sm" data-rvdel="${day}|challenges|${c.id}" aria-label="Remove">✕</button></div>
+        <input class="rvway" data-rvway="${day}|${c.id}" value="${esc(c.way || "")}" placeholder="How I'll meet it" aria-label="How I'll meet it"></div>`).join("")}
+      ${rvAdd("challenges", "e.g. Low energy after lunch", "Challenge")}</div>
     <div class="card"><h2>🪜 Script</h2><p class="note">The very next small physical steps, in order. Example: get up → coffee → plug in the laptop → eat something.</p>
       ${next ? `<div class="rvnext"><span class="label">Next step</span><div class="rvbig">${esc(next.text)}</div><button class="btn primary sm" data-rvnext="${day}">✓ Done, what's next?</button></div>` : ""}
       ${(r.script || []).map((s, i, a) => rvItem("script", s, day, `<span class="rvmove"><button class="btn sm" data-rvup="${day}|${s.id}" ${i ? "" : "disabled"} aria-label="Move up">▲</button><button class="btn sm" data-rvdown="${day}|${s.id}" ${i < a.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button></span>`)).join("")}
       ${!(r.script || []).length && prev && (prev.script || []).length ? `<div class="btns"><button class="btn sm" data-rvcopy="${day}">Reuse yesterday's script (${prev.script.length} steps)</button></div>` : ""}
       ${rvAdd("script", "Next small step", "Script step")}</div>
-    <div class="card"><h2>🧱 Challenges</h2><p class="note">What might get in the way today, and how you'll meet it.</p>
-      ${(r.challenges || []).map(c => `<div class="rvch"><div class="rvitem"><span class="rvtext"><b>${esc(c.text)}</b></span><button class="btn sm" data-rvdel="${day}|challenges|${c.id}" aria-label="Remove">✕</button></div>
-        <input class="rvway" data-rvway="${day}|${c.id}" value="${esc(c.way || "")}" placeholder="How I'll meet it" aria-label="How I'll meet it"></div>`).join("")}
-      ${rvAdd("challenges", "e.g. Low energy after lunch", "Challenge")}</div>
-    <div class="card"><h2>🌙 Looking back</h2><p class="note">Any time, even mid-day. It saves as you type.</p>
-      ${field("well", "What went well", "Give yourself credit, even for small things")}
-      ${field("better", "What could go better", "No blame, just notice")}
-      ${field("differently", "What I'll do differently next time", "One small change")}
-      ${field("grateful", "I'm grateful for", "")}
-      ${field("win", "Win of the day", "")}</div>
     ${past.length ? `<div class="card"><details><summary class="muted" style="cursor:pointer">Past reviews (${past.length})</summary>${past.map(x => `<button class="rvpast" data-rvday="${x.day}"><b>${fmtDayLong(x.day)}</b>${x.win ? ` <span class="muted">· ${esc(x.win.slice(0, 60))}</span>` : ""}</button>`).join("")}</details></div>` : ""}`;
 }
 function rvTick(day, list, id) {
