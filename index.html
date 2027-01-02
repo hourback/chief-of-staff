@@ -644,6 +644,7 @@ function focusNowCard() {
       : `<span class="muted" style="font-size:.85rem">${x.done ? "slipped today" : "clean so far today"}</span>`}</div>`).join("")}
     ${k.why ? `<p class="note" style="font-style:italic">“${esc(k.why)}”</p>` : ""}
     ${k.x ? `<p class="note">Counts ${"×" + k.x} toward today's points.</p>` : ""}
+    ${k.old ? `<p class="note">This is your focus from before the focus behavior (${k.items.length} behavior${k.items.length === 1 ? "" : "s"}, where only they count). To switch to one focus behavior, tap Manage and end it, then pick one. Past days keep their scores.</p>` : ""}
     ${k.met ? `<p class="note"><b>🎉 Goal reached!</b> It's becoming part of you. Pick your next focus behavior when you're ready (Manage).</p>` : ""}
     ${k.rows.map(r => `<div class="ksbar"><span>${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>`;
 }
