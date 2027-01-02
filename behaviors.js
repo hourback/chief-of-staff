@@ -640,6 +640,11 @@ function renderData() {
           <div class="btns">${pendingConfirm === "del:" + b.id
             ? `<button class="btn sm danger" data-del-yes="${b.id}">Delete with entries</button><button class="btn sm" data-cancel>Keep</button>`
             : `<button class="btn sm" data-keyflip="${b.id}" title="${b.keystone ? "Not a keystone" : "Mark as a keystone"}" aria-pressed="${!!b.keystone}" aria-label="Keystone">🔑</button><button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-kindflip="${b.id}" title="Switch Yes/No or Count">${isCount(b) ? "#" : "✓"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
+      <h3 style="margin-top:12px">Add a behavior</h3>
+      <form class="add" id="b-addForm2"><input type="text" id="b-newName2" placeholder="e.g. Meditate 10 min" maxlength="60" required aria-label="New behavior">
+        <div class="seg" role="group" aria-label="Type"><button type="button" class="p" data-pol="pos" aria-pressed="${newPol === "pos"}">Positive</button><button type="button" class="n" data-pol="neg" aria-pressed="${newPol === "neg"}">Negative</button></div>
+        <div class="seg" role="group" aria-label="Kind"><button type="button" class="a" data-kind="check" aria-pressed="${newKind === "check"}">Yes/No</button><button type="button" class="a" data-kind="count" aria-pressed="${newKind === "count"}">Count</button></div>
+        <button class="btn primary" type="submit">Add</button></form>
       <p class="note">Archiving hides a behavior from the Log and charts but keeps its history. Points = what a behavior earns when done (or costs per slip). New points count from today on; past days keep their old points.</p></div>
     <p class="note">Backup, export, import and erase are in <b>⚙ Data</b> (top right), for the whole app at once.</p>`;
 }
@@ -713,11 +718,12 @@ root.addEventListener("input", ev => { if (ev.target.id === "b-endWhy") { const 
 root.addEventListener("submit", ev => {
   if (ev.target.id === "b-parkForm") { ev.preventDefault(); const v = $("#b-parkText").value.trim(); if (!v) return; state.parked.push({ id: uid(), text: v, at: new Date().toISOString() }); save(); render(); toast("💡 Parked. It waits its turn."); return; }
   if (ev.target.id === "b-dtForm") { ev.preventDefault(); const v = $("#b-dtName").value.trim(); if (!v) return; const used = liveTypes().flatMap(x => x.days); state.dayTypes.push({ id: uid(), name: v, days: [0, 1, 2, 3, 4, 5, 6].filter(i => !used.includes(i)) }); save(); render(); toast(`Day type added: ${v}. Tick its usual weekdays.`); return; }
-  if (ev.target.id !== "b-addForm") return; ev.preventDefault();
-  const name = $("#b-newName").value.trim(); if (!name) return;
+  if (ev.target.id !== "b-addForm" && ev.target.id !== "b-addForm2") return; ev.preventDefault();
+  const name = ev.target.querySelector("input[type=text]").value.trim(); if (!name) return;
   if (state.example) { state = fresh(); reindex(); toast("Example data cleared"); }
   const nb = { id: uid(), name, polarity: newPol, created: todayKey(), archived: false }; if (newKind === "count") nb.kind = "count";
   state.behaviors.push(nb); save(); render();
+  const f = focusOn(todayKey()); toast(f && !isBoost(f) ? `Added ${name}. Your old focus is running, so it's under "Outside the focus" on the Log until you end that focus.` : `Added ${name}`);
 });
 root.addEventListener("change", ev => {
   const el = ev.target;
