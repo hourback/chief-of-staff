@@ -111,8 +111,8 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | **Balance** | A running total that goes up and down (Build points minus slips). Proposed, not built. | XP |
 | **Logged day** | A day with at least one entry. Only logged days count toward averages. | Blank day |
 | **Blank day** | A day with no entries. It means "unknown", never "failed". | |
-| **Keystone** *(Proposed new meaning)* | A lasting mark (🔑) on any number of behaviors that hold up the rest of your life, whether or not you're working on them now. Reaching a goal doesn't remove it. (Replaces the old planned meaning, "skipping it costs points", which was never built.) | |
-| **Current keystone** *(Proposed)* | The one behavior you're committed to right now: the behavior in your running focus, with a goal, shown at the top of the start page. | Primary keystone |
+| **Keystone** | A lasting mark (🔑) on any number of behaviors that hold up the rest of your life, whether or not you're working on them now. Reaching a goal doesn't remove it. (Replaces the old planned meaning, "skipping it costs points", which was never built.) | |
+| **Current keystone** | The one behavior you're committed to right now: the behavior in your running focus, with a goal, shown at the top of the start page. | Primary keystone |
 | **Parked idea** *(Proposed)* | A new habit or strategy saved for later so it can't bump the current focus. | |
 | **Didn't do** | An explicit tap saying a keystone was not done. Nothing is ever assumed or filled in for you. (Planned.) | Blank |
 | **Streak** | Days in a row you did a Build behavior. | Clean days |
