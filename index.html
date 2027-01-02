@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Copyright (c) 2026-2027 Ali J. Nabavi. All rights reserved. See LICENSE. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -1047,7 +1048,8 @@ const ABOUT = {
   version: "2026-12-26",
   by: "Ali",
   byLinks: [["GitHub profile", "https://github.com/hourback"], ["Personal website", "https://www.alijnabavi.info/"]],
-  repo: "https://github.com/hourback/chief-of-staff"
+  repo: "https://github.com/hourback/chief-of-staff",
+  copyright: "© 2026–2027 Ali J. Nabavi. All rights reserved"
 };
 function renderAbout() {
   const doc = f => `${ABOUT.repo}/blob/main/${f}`;
@@ -1060,7 +1062,7 @@ function renderAbout() {
       <ul><li><a href="${ABOUT.repo}/issues/new?title=Bug%3A%20&body=What%20happened%3A%0A%0AWhat%20I%20expected%3A%0A%0APhone%20or%20computer%2C%20and%20browser%3A%0A" target="_blank" rel="noopener">Report a bug</a></li>
         <li><a href="${ABOUT.repo}/issues/new?title=Idea%3A%20" target="_blank" rel="noopener">Suggest a feature</a></li>
         <li><a href="${ABOUT.repo}/issues" target="_blank" rel="noopener">See what's planned</a></li></ul></div>
-    <div class="card"><h2>Made by ${esc(ABOUT.by)}</h2><ul>${ABOUT.byLinks.map(([l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join("")}</ul></div>
+    <div class="card"><h2>Made by ${esc(ABOUT.by)}</h2><ul>${ABOUT.byLinks.map(([l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join("")}</ul><p class="note">${esc(ABOUT.copyright)}. The code is public to read, not to copy or reuse (<a href="${ABOUT.repo}/blob/main/LICENSE" target="_blank" rel="noopener">license</a>).</p></div>
     <div class="card"><h2>Documentation</h2><ul>
       <li><a href="${doc("FEATURES.md")}" target="_blank" rel="noopener">Every feature, and what's coming</a></li>
       <li><a href="${doc("GLOSSARY.md")}" target="_blank" rel="noopener">The words the app uses</a></li>

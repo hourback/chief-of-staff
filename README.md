@@ -21,3 +21,7 @@ Data stays on the device (localStorage key `chief-of-staff-v1`), with JSON expor
 Run locally: `python3 -m http.server 8000`, then open http://localhost:8000/
 
 See `HANDOFF.md` to pick up development.
+
+## License
+
+Copyright (c) 2026-2027 Ali J. Nabavi. All rights reserved. The code is public to read, not to copy or reuse. See [LICENSE](LICENSE).

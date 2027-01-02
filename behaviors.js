@@ -1,3 +1,4 @@
+// Copyright (c) 2026-2027 Ali J. Nabavi. All rights reserved. See LICENSE.
 // Behaviors: the Tally Ledger app, rebuilt as a part of Chief of Staff (step 3 of issue #13).
 // The logic is Tally Ledger's own, moved over unchanged: same saved data (localStorage key
 // "tally-ledger-v1", data version 4), same versioning + safety copies, same cloud backup (Supabase).
