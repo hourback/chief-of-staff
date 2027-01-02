@@ -88,13 +88,17 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🗓 One-time bulk import of your existing reminders (Todoist, Docs, Trello), done by Sophie, not a user feature.
 
 ### 📝 Daily review 🧪 (start page: "Plan my day", then a "My day" card)
-- One page per day, used all day, not only at night. Data v12 (`reviews`, safety copy first). Decision record #42.
+- One page per day, done in **one sitting**, then used all day (no evening check-in). Data v12 (`reviews`, safety copy first). Decision record #42.
+- 🔙 **Looking back at yesterday**: what went well, what could have gone better, what I'll do differently, yesterday's win.
+  🙏 **Grateful**. Then **today**:
 - 😮‍💨 **On my mind**: write what's weighing on you, tick it when it eases. Yesterday's un-eased worries are offered again.
 - 🎯 **High impact today**: up to 3 things (type one or pick one of your tasks; ticking a picked task marks it done).
 - 🪜 **Script**: the very next small physical steps, in order. A big *Next step* with "✓ Done, what's next?" (also on the
   start page). Reorder steps; reuse yesterday's script in one tap.
-- 🧱 **Challenges** and how you'll meet them. 🌙 **Looking back**: went well, could go better, do differently, grateful,
-  win of the day (saves as you type). Past days: arrows or the Past reviews list.
+- 🧱 **Challenges** (what might get in the way today) and how you'll meet them, just before the script.
+  Everything saves as you type. Past days: arrows or the Past reviews list.
+- 🌅 **Get tomorrow started** (optional, same sitting): opens tomorrow's page early to jot down what you want to get done
+  and the first script steps. In the morning it's already waiting; skip it and nothing breaks.
 
 ### 📓 Journal 🧪 (from Jump in)
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
