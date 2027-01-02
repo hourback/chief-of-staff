@@ -99,6 +99,9 @@ affirmations, Beck Diet Solution tools.
   `openNewBox()`, `createFromNewBox()` (option value `__new:<kind>`; the select gets the new option and a change event).
 - Library (data v11): curated picks in the `LIBRARY` constant (app content, edit there); the user's own links in
   `state.library` [{id,title,url,note,created}]. Impact: `impact(n)` = projects/goals a task belongs to; chip at 2+.
+- Commitment (behaviors data v5): focus {why, goal {hits, of}|{days}, on [weekdays], met, endReason}; `progress(f, t)` counts
+  hits over the last `of` applicable days since start (negative = clean day; today only once logged). `state.parked`.
+  Start-page card: `keystoneCard()` in index.html via `Behaviors.keystone()` / `keystoneTick(id)`.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

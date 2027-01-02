@@ -35,7 +35,11 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - A switch at the top: **Log** (Build/Avoid, Yes/No and Count behaviors, points per behavior, ⭐ day points,
   ‹ › to log past days), **Insights** (points per day, points by week, rates, streaks, one behavior up close),
   **Manage** (🎯 Focus, rename, points, archive). Backups are in ⚙ Data, for the whole app.
-- 🎯 **Focus**: pick a few behaviors; until you end it, only they count toward points and averages.
+- 🎯 **Focus**: pick a few behaviors (one is best); until you end it, only they count toward points and averages.
+  🧪 **Commitment** (data v5): a focus can carry *why*, a goal ("done on 10 of the last 14 days": a missed day never resets;
+  or "keep it going N days"), the days it applies and a first day (back-date it, then fill in past days on the Log).
+  Progress shows on the Log and on a **🎯 Keystone** card at the top of the start page with one *Done* tap.
+  Ending a focus before its goal asks *why* first. **💡 Ideas waiting their turn**: park new habit ideas instead of switching.
 - 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
 ### 📝 Events 🧪 (preview)

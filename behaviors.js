@@ -31,8 +31,10 @@ let memoryOnly = false;
 // v3: behaviors may carry w = [{from: "YYYY-MM-DD", pts}] (points per done/slip, effective from that day; default 1).
 // To change the stored shape: bump DATA_V, add a step to MIGRATE. Old data is copied aside before migrating.
 // v4: focuses = [{id, start, end (last day, or null while running), behaviors: [ids]}].
-const DATA_V = 4;
-const MIGRATE = { 1: s => s /* v2 only adds optional fields */, 2: s => s /* v3 only adds optional weights */, 3: s => ({ ...s, focuses: [] }) };
+// v5: focuses may carry why, goal ({hits, of} | {days}), on ([weekdays]), met (goal reached when ended), endReason;
+//     parked = [{id, text, at}] (ideas waiting until the current focus is done).
+const DATA_V = 5;
+const MIGRATE = { 1: s => s /* v2 only adds optional fields */, 2: s => s /* v3 only adds optional weights */, 3: s => ({ ...s, focuses: [] }), 4: s => ({ ...s, parked: [] }) };
 let tooNew = false; // data written by a newer app version: never overwrite it
 function migrate(s) {
   if ((s.v || 1) > DATA_V) { tooNew = true; return s; }
@@ -51,10 +53,10 @@ function save() {
 }
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 
-const fresh = () => ({ v: DATA_V, example: false, behaviors: [], entries: [], focuses: [] });
+const fresh = () => ({ v: DATA_V, example: false, behaviors: [], entries: [], focuses: [], parked: [] });
 let hadData = false;
 state = load(); hadData = !!state; state = state || fresh();
-if (!tooNew) state.focuses = state.focuses || [];
+if (!tooNew) { state.focuses = state.focuses || []; state.parked = state.parked || []; }
 
 // ---------- derived data ----------
 let index; // "behaviorId|date" -> entry
@@ -77,6 +79,24 @@ function setWeight(b, pts) {
 // averages and charts; the others can still be logged, but score nothing. Focus days keep their scores
 // after the focus ends (like a points change: the past never changes).
 const focusOn = d => (state.focuses || []).find(f => f.start <= d && (!f.end || d <= f.end));
+// Commitment (v5): a focus may carry why (text), goal ({hits, of}: done on `hits` of the last `of` days it applies,
+// or {days}: keep it going that many days), and on ([weekdays 0-6] it applies; missing = every day). "Done" for a negative
+// behavior means a clean day. Today counts only once it has an entry (so an unfinished day never drags the count down).
+const applies = (f, d) => !f.on || !f.on.length || f.on.includes(parseKey(d).getDay());
+const hitOn = (b, d) => has(b.id, d) === (b.polarity === "pos");
+const goalText = f => !f.goal ? "" : f.goal.days ? `keep it going for ${f.goal.days} days` : `done on ${f.goal.hits} of the last ${f.goal.of} days${f.on && f.on.length && f.on.length < 7 ? " it applies" : ""}`;
+function progress(f, t) {
+  if (!f.goal) return null;
+  const bs = f.behaviors.map(byId).filter(Boolean);
+  if (f.goal.days) { const n = Math.max(0, daysBetween(f.start, t)) + 1;
+    return { met: n >= f.goal.days, rows: [{ name: "Days kept", text: `day ${Math.min(n, f.goal.days)} of ${f.goal.days}`, frac: n / f.goal.days }] }; }
+  const rows = bs.map(b => {
+    let hits = 0, seen = 0;
+    for (let d = t; d >= f.start && seen < f.goal.of; d = addDays(d, -1)) { if (!applies(f, d)) continue; if (d === t && !has(b.id, d)) continue; seen++; if (hitOn(b, d)) hits++; }
+    return { name: b.name, hits, text: `${hits} of the last ${seen} day${seen === 1 ? "" : "s"}${seen < f.goal.of ? ` (so far; goal ${f.goal.hits} of ${f.goal.of})` : ` · goal ${f.goal.hits}`}`, frac: hits / f.goal.hits };
+  });
+  return { met: rows.length > 0 && rows.every(r => r.hits >= f.goal.hits), rows };
+}
 const counts = (bId, d) => { const f = focusOn(d); return !f || f.behaviors.includes(bId); };
 // Raw points for a day: positives earn, slips cost; counts multiply. Archived behaviors still count (history).
 const dayPoints = d => state.behaviors.reduce((sum, b) => sum + (counts(b.id, d) ? (b.polarity === "pos" ? 1 : -1) * ptsOn(b, d) * countOf(b.id, d) : 0), 0);
@@ -148,7 +168,7 @@ function renderToday() {
         : `<button class="tog ${b.polarity[0]}${on ? " on" : ""}" data-toggle="${b.id}" aria-pressed="${on}">${on ? "✓ " + onTxt : offTxt}</button>`}</div>`;
   }).join("") : `<div class="empty">Nothing here yet. Add one below.</div>`;
   $("#b-v-today").innerHTML = `
-    ${f ? `<div class="focusbar">🎯 <b>Focus</b> since ${fmtDay(f.start)}${f.end ? ` to ${fmtDay(f.end)}` : ""}: only ${list.length} behavior${list.length === 1 ? "" : "s"} count${list.length === 1 ? "s" : ""}.${!f.end ? ` <button class="btn sm" data-sub="data">Manage</button>` : ""}</div>` : ""}
+    ${f ? `<div class="focusbar">🎯 <b>Focus</b> since ${fmtDay(f.start)}${f.end ? ` to ${fmtDay(f.end)}` : ""}: only ${list.length} behavior${list.length === 1 ? "" : "s"} count${list.length === 1 ? "s" : ""}.${!f.end ? ` <button class="btn sm" data-sub="data">Manage</button>` : ""}${(() => { const pr = !f.end && progress(f, todayKey()); return pr ? `<div class="fmini">${pr.met ? "🎉 Goal reached! " : "🏁 "}${pr.rows.map(r => `${esc(r.name)}: ${r.text}`).join(" · ")}</div>` : ""; })()}</div>` : ""}
     <div class="daysum"><span class="chip x">⭐ ${fmtPts(dayPoints(day))} pts</span><span class="chip p">+${posDone} of ${pos.length} done</span><span class="chip ${negDone ? "n" : "x"}">${negDone ? "−" + negDone + " slipped" : "no slips"}</span></div>
     ${f && !pos.length ? "" : `<div class="group"><div class="group-head"><h2>Build</h2><span class="label">positive</span></div><div class="rows">${rows(pos, "Done", "Did it")}</div></div>`}
     ${f && !neg.length ? "" : `<div class="group"><div class="group-head"><h2>Avoid</h2><span class="label">negative</span></div><div class="rows">${rows(neg, "Slipped", "Slipped?")}</div></div>`}
@@ -298,7 +318,7 @@ function toCSV() {
   });
   return [CSV_HEAD.join(","), ...rows].join("\n");
 }
-function toJSON() { return JSON.stringify({ app: "tally-ledger", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries, focuses: state.focuses }, null, 2); }
+function toJSON() { return JSON.stringify({ app: "tally-ledger", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries, focuses: state.focuses, parked: state.parked }, null, 2); }
 function parseCSV(text) {
   const rows = []; let row = [], cell = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -326,7 +346,8 @@ function importText(text) {
     for (const b of j.behaviors) { const m = findOrMake(String(b.name), b.polarity === "neg" ? "neg" : "pos", b.id); if (b.archived) m.archived = true; if (b.kind === "count") m.kind = "count"; if (Array.isArray(b.w) && !m.w) m.w = b.w.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.from) && x.pts >= 0); map[b.id] = m; }
     for (const e of j.entries) if (map[e.b]) add(map[e.b], e.d, e.t, Number(e.n) || 1);
     for (const f of j.focuses || []) if (f && f.id && /^\d{4}-\d{2}-\d{2}$/.test(f.start) && Array.isArray(f.behaviors) && !state.focuses.some(x => x.id === f.id))
-      state.focuses.push({ id: f.id, start: f.start, end: f.end || null, behaviors: f.behaviors.map(id => map[id] && map[id].id).filter(Boolean) });
+      state.focuses.push({ ...f, end: f.end || null, behaviors: f.behaviors.map(id => map[id] && map[id].id).filter(Boolean) });
+    state.parked = state.parked || []; for (const p of j.parked || []) if (p && p.id && p.text && !state.parked.some(x => x.id === p.id)) state.parked.push(p);
   } else {
     const rows = parseCSV(text), head = rows.shift().map(h => h.trim().toLowerCase());
     const col = n => head.indexOf(n);
@@ -355,7 +376,7 @@ const saveCloud = () => { try { localStorage.setItem(CLOUD_STORE, JSON.stringify
 const dataSig = () => state.behaviors.length + ":" + state.entries.length + ":" + JSON.stringify(state).length + ":" + hooks.appSig();
 // ONE backup for the whole app: Chief of Staff's own data plus Behaviors, in one object. Behaviors' fields keep
 // their old names (behaviors, entries, focuses, version), so the old Tally Ledger app can still restore it.
-const wholeApp = () => Object.assign({}, hooks.appData(), { app: "chief-of-staff", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries, focuses: state.focuses });
+const wholeApp = () => Object.assign({}, hooks.appData(), { app: "chief-of-staff", version: DATA_V, exported_at: new Date().toISOString(), behaviors: state.behaviors, entries: state.entries, focuses: state.focuses, parked: state.parked });
 
 async function api(path, opts = {}) {
   const headers = Object.assign({ apikey: CLOUD_KEY, "Content-Type": "application/json" }, opts.headers || {});
@@ -434,16 +455,45 @@ function cloudCard() {
 function focusCard() {
   const t = todayKey(), f = focusOn(t), past = state.focuses.filter(x => x.end && x.end < t).sort((a, b) => b.start.localeCompare(a.start));
   const names = ids => ids.map(id => byId(id)).filter(Boolean).map(b => esc(b.name)).join(", ");
-  const hist = past.length ? `<details><summary class="muted" style="cursor:pointer;font-size:.88rem">Past focuses (${past.length})</summary>${past.map(x => `<p class="note">${fmtDay(x.start)} to ${fmtDay(x.end)}: ${names(x.behaviors)}</p>`).join("")}</details>` : "";
-  if (f) return `<div class="card"><h2>🎯 Focus</h2>
-      <p class="note">Since ${fmtDay(f.start)}, only these count toward points, averages and charts: <b>${names(f.behaviors)}</b>. Everything else can still be logged; it just scores nothing.</p>
-      <div class="btns">${pendingConfirm === "endfocus" ? `<button class="btn sm danger" id="b-endFocusYes">End focus${f.start < t ? " (all behaviors count from today)" : ""}</button><button class="btn sm" data-cancel>Keep going</button>` : `<button class="btn sm" id="b-endFocus">End focus</button>`}</div>
+  const hist = past.length ? `<details><summary class="muted" style="cursor:pointer;font-size:.88rem">Past focuses (${past.length})</summary>${past.map(x => `<p class="note">${fmtDay(x.start)} to ${fmtDay(x.end)}: ${names(x.behaviors)}${x.met ? " · 🎉 goal reached" : x.endReason ? ` · ended early: ${esc(x.endReason)}` : ""}</p>`).join("")}</details>` : "";
+  const parked = `<div class="parked"><h3>💡 Ideas waiting their turn</h3>
+      <p class="note">${f ? "A new strategy or habit popped up? Park it here instead of switching. It waits until this focus is done." : "Ideas you parked during a focus. Pick your next focus from here."}</p>
+      ${(state.parked || []).map(p => `<div class="row"><span style="min-width:0;overflow-wrap:anywhere">${esc(p.text)} <span class="muted" style="font-size:.78rem">${fmtDay(p.at.slice(0, 10))}</span></span><button class="btn sm" data-unpark="${p.id}" aria-label="Remove">✕</button></div>`).join("")}
+      <form class="add" id="b-parkForm"><input type="text" id="b-parkText" maxlength="160" placeholder="e.g. Try cold showers" aria-label="Idea to park"><button class="btn sm" type="submit">Park it</button></form></div>`;
+  if (f) {
+    const pr = progress(f, t), goal = goalText(f);
+    const endUi = pendingConfirm === "endfocus"
+      ? (pr && !pr.met && f.goal ? `<div class="endwhy"><p class="note"><b>The goal isn't reached yet.</b> Switching before a habit settles is the pattern we're breaking. If a new idea is pulling you, park it above instead.</p>
+          <label class="label" for="b-endWhy">Why end now? (needed to end early)</label><input id="b-endWhy" maxlength="160" autocomplete="off">
+          <div class="btns"><button class="btn sm" data-cancel>Keep going 💪</button><button class="btn sm danger" id="b-endFocusYes" disabled>End focus early</button></div></div>`
+        : `<div class="btns"><button class="btn sm danger" id="b-endFocusYes">End focus${f.start < t ? " (all behaviors count from today)" : ""}</button><button class="btn sm" data-cancel>Keep going</button></div>`)
+      : `<div class="btns"><button class="btn sm" id="b-endFocus">End focus</button></div>`;
+    return `<div class="card"><h2>🎯 Focus</h2>
+      <p class="note">Since ${fmtDay(f.start)}, only these count toward points, averages and charts: <b>${names(f.behaviors)}</b>.</p>
+      ${f.why ? `<p class="fwhy">“${esc(f.why)}”</p>` : ""}
+      ${goal ? `<p class="note">🏁 Goal: ${goal}</p>` : ""}
+      ${pr ? `<div class="fprog">${pr.met ? `<p><b>🎉 Goal reached!</b> It's becoming part of you. End the focus to pick the next one, or keep going.</p>` : ""}${pr.rows.map(r => `<div class="fbar"><span>${esc(r.name)}</span><span class="muted">${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>` : ""}
+      ${endUi}
+      ${parked}
       <p class="note">Focus days keep their scores after the focus ends. To change the set, end this focus and start a new one.</p>${hist}</div>`;
-  const list = active();
+  }
+  const list = active(), dow = ["S", "M", "T", "W", "T", "F", "S"];
   return `<div class="card"><h2>🎯 Focus</h2>
-      <p class="note">Narrow things down for a while: pick the behaviors that matter most right now. Until you end the focus, only they count toward points, averages and charts. Nothing is archived or deleted, and you can still log the rest.</p>
+      <p class="note">Pick the one habit that matters most right now (one is best) and stick with it until it's part of you. Until you end the focus, only it counts toward points, averages and charts. Nothing is archived or deleted, and you can still log the rest.</p>
       ${list.length ? `<div class="fpick">${list.map(b => `<label><input type="checkbox" data-fpick="${b.id}"><span>${esc(b.name)}</span></label>`).join("")}</div>
-      <div class="btns"><button class="btn primary" id="b-startFocus">Start focus today</button></div>` : `<p class="note">Add behaviors first.</p>`}${hist}</div>`;
+      <label class="label" for="b-fWhy" style="display:block;margin-top:10px">Why this, why now? (optional)</label><input id="b-fWhy" maxlength="160" autocomplete="off" placeholder="e.g. Everything goes better when I start early" style="width:100%">
+      <span class="label" style="display:block;margin-top:10px">Stick with it until…</span>
+      <div class="fgoal">
+        <label><input type="radio" name="b-fGoal" value="hits" checked> I've done it <input type="number" id="b-fHits" value="10" min="1" max="60" inputmode="numeric"> of the last <input type="number" id="b-fOf" value="14" min="1" max="90" inputmode="numeric"> days</label>
+        <label><input type="radio" name="b-fGoal" value="days"> I've kept it going for <input type="number" id="b-fDays" value="30" min="1" max="365" inputmode="numeric"> days</label>
+        <label><input type="radio" name="b-fGoal" value="none"> I decide to end it (no goal)</label></div>
+      <span class="label" style="display:block;margin-top:10px">Days it applies</span>
+      <div class="seg fdow" role="group" aria-label="Days it applies">${dow.map((d, i) => `<label><input type="checkbox" data-fdow="${i}" checked><span>${d}</span></label>`).join("")}</div>
+      <p class="note">A missed day doesn't reset anything: "10 of the last 14" leaves room for real life. Days it doesn't apply (like town days) aren't counted.</p>
+      <label class="label" for="b-fStart" style="display:block;margin-top:10px">First day</label><input type="date" id="b-fStart" value="${t}" max="${t}" aria-label="First day of the focus">
+      <p class="note">Already started? Pick the real first day, then fill in past days on the Log (‹ arrows).</p>
+      <div class="btns"><button class="btn primary" id="b-startFocus">Start focus</button></div>` : `<p class="note">Add behaviors first.</p>`}
+      ${parked}${hist}</div>`;
 }
 
 function renderData() {
@@ -477,7 +527,7 @@ function render() {
 // Re-read storage: the old Tally Ledger app (same web address, same data) may have written in the meantime.
 function reload() {
   if (memoryOnly) return;
-  const s = load(); if (s) { state = s; hadData = true; if (!tooNew) state.focuses = state.focuses || []; reindex(); }
+  const s = load(); if (s) { state = s; hadData = true; if (!tooNew) { state.focuses = state.focuses || []; state.parked = state.parked || []; } reindex(); }
 }
 
 function wire() {
@@ -497,20 +547,28 @@ root.addEventListener("click", async ev => {
   if (ds.del) { pendingConfirm = "del:" + ds.del; render(); return; }
   if (ds.delYes) { state.behaviors = state.behaviors.filter(b => b.id !== ds.delYes); state.entries = state.entries.filter(e => e.b !== ds.delYes); pendingConfirm = null; reindex(); save(); render(); toast("Deleted"); return; }
   if ("cancel" in ds) { pendingConfirm = null; render(); return; }
+  if (ds.unpark) { state.parked = state.parked.filter(p => p.id !== ds.unpark); save(); render(); return; }
   switch (el.id) {
     case "b-prevDay": day = addDays(day, -1); render(); break;
     case "b-nextDay": if (day < todayKey()) { day = addDays(day, 1); render(); } break;
     case "b-startFocus": { const ids = [...root.querySelectorAll("[data-fpick]:checked")].map(x => x.dataset.fpick);
       if (!ids.length) { toast("Tick at least one behavior"); break; }
-      state.focuses.push({ id: uid(), start: todayKey(), end: null, behaviors: ids }); save(); render(); toast(`🎯 Focus started: ${ids.length} behavior${ids.length === 1 ? " counts" : "s count"}`); break; }
+      const g = (root.querySelector('[name="b-fGoal"]:checked') || {}).value, num = (id, lo, hi, dflt) => { const v = Math.round(+$(id).value); return v >= lo && v <= hi ? v : dflt; };
+      const st = $("#b-fStart").value, t0 = todayKey(), start = /^\d{4}-\d{2}-\d{2}$/.test(st) && st <= t0 && !state.focuses.some(x => x.end && x.end >= st) ? st : t0;
+      const nf = { id: uid(), start, end: null, behaviors: ids }, why = $("#b-fWhy").value.trim(); if (why) nf.why = why;
+      if (g === "hits") { const of = num("#b-fOf", 1, 90, 14); nf.goal = { hits: Math.min(of, num("#b-fHits", 1, 60, 10)), of }; } else if (g === "days") nf.goal = { days: num("#b-fDays", 1, 365, 30) };
+      const on = [...root.querySelectorAll("[data-fdow]:checked")].map(x => +x.dataset.fdow); if (!on.length) { toast("Pick at least one day it applies"); break; } if (on.length < 7) nf.on = on;
+      state.focuses.push(nf); save(); render(); toast(`🎯 Focus started: ${ids.length} behavior${ids.length === 1 ? " counts" : "s count"}`); break; }
     case "b-endFocus": pendingConfirm = "endfocus"; render(); break;
-    case "b-endFocusYes": { const t = todayKey(), f = focusOn(t); pendingConfirm = null;
-      if (f) { if (f.start >= t) state.focuses = state.focuses.filter(x => x !== f); else f.end = addDays(t, -1); } // started today: just remove it
-      save(); render(); toast("Focus ended. All behaviors count again."); break; }
+    case "b-endFocusYes": { const t = todayKey(), f = focusOn(t);
+      if (f) { const pr = progress(f, t); if (pr && pr.met) f.met = true; else if (f.goal) { const w = $("#b-endWhy"); if (!w || !w.value.trim()) break; f.endReason = w.value.trim(); } if (f.start >= t) state.focuses = state.focuses.filter(x => x !== f); else f.end = addDays(t, -1); } // started today: just remove it
+      pendingConfirm = null; save(); render(); toast("Focus ended. All behaviors count again."); break; }
     case "b-clearExample": state = fresh(); reindex(); save(); render(); toast("Cleared. Add your first behavior below."); break;
   }
 });
+root.addEventListener("input", ev => { if (ev.target.id === "b-endWhy") { const b = $("#b-endFocusYes"); if (b) b.disabled = !ev.target.value.trim(); } });
 root.addEventListener("submit", ev => {
+  if (ev.target.id === "b-parkForm") { ev.preventDefault(); const v = $("#b-parkText").value.trim(); if (!v) return; state.parked.push({ id: uid(), text: v, at: new Date().toISOString() }); save(); render(); toast("💡 Parked. It waits its turn."); return; }
   if (ev.target.id !== "b-addForm") return; ev.preventDefault();
   const name = $("#b-newName").value.trim(); if (!name) return;
   if (state.example) { state = fresh(); reindex(); toast("Example data cleared"); }
@@ -548,7 +606,17 @@ return {
   },
   show() { if (!mounted) return; reload(); render(); autoBackup(); },
   // ---- used by the app's ⚙ Data view: one backup for everything ----
-  data() { return { version: DATA_V, behaviors: state.behaviors, entries: state.entries, focuses: state.focuses }; },
+  data() { return { version: DATA_V, behaviors: state.behaviors, entries: state.entries, focuses: state.focuses, parked: state.parked }; },
+  // ---- keystone card on the start page: the running focus, one tap to mark today done ----
+  keystone() {
+    if (!mounted) return null; reload();
+    const t = todayKey(), f = focusOn(t); if (!f || f.end) return null;
+    const pr = progress(f, t);
+    return { why: f.why || "", goal: goalText(f), met: !!(pr && pr.met),
+      items: f.behaviors.map(byId).filter(Boolean).map(b => ({ id: b.id, name: b.name, pos: b.polarity === "pos", done: has(b.id, t), count: isCount(b) })),
+      rows: pr ? pr.rows.map(r => ({ name: r.name, text: r.text, frac: r.frac })) : [] };
+  },
+  keystoneTick(id) { const b = byId(id); if (!b) return; if (isCount(b)) bump(id, todayKey(), 1); else toggle(id, todayKey()); render(); },
   summary() { return `${state.behaviors.length} behaviors · ${state.entries.length} behavior entries${state.focuses.length ? ` · ${state.focuses.length} focuses` : ""}`; },
   csv: () => toCSV(),
   importText(text) { const m = importText(text); render(); return m; }, // throws a readable Error when the text isn't usable

@@ -168,6 +168,15 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 #v-beh .focusbar{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent,#3b6);border-radius:12px;padding:10px 12px;font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 #v-beh details.outside summary{cursor:pointer;color:var(--muted);font-size:.88rem;padding:6px 0}
 #v-beh details.outside .rows{opacity:.8}
+#v-beh .fwhy{font-style:italic;margin:6px 0}#v-beh .fmini{font-size:.82rem;margin-top:4px;color:var(--muted)}
+#v-beh .fbar{position:relative;display:flex;justify-content:space-between;gap:8px;padding:8px 10px;margin:6px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:.88rem}
+#v-beh .fbar i{position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--accent,#3b6);opacity:.15;pointer-events:none}
+#v-beh .fgoal{display:flex;flex-direction:column;gap:8px;margin-top:6px;font-size:.9rem}#v-beh .fgoal input[type=number]{width:56px}
+#v-beh .fdow{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}#v-beh .fdow label{display:flex;flex-direction:column;align-items:center;font-size:.8rem}
+#v-beh .parked{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}#v-beh .parked .row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0}
+#v-beh .endwhy input{width:100%;margin:4px 0}
+.kscard{border-left:4px solid var(--accent,#3b6)}.ksrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}.ksname{font-size:1.1rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.ksbar{position:relative;padding:6px 10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:.85rem;margin-top:6px}.ksbar i{position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--accent,#3b6);opacity:.15}
 #v-beh .fpick{display:flex;flex-direction:column;gap:6px}
 #v-beh .fpick label{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 0;border-top:1px solid var(--line)}
 #v-beh .fpick label:first-child{border-top:0}
@@ -589,6 +598,18 @@ function quoteCard() {
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="myQuotesOnly" ${state.settings.myQuotesOnly ? "checked" : ""} ${state.quotes.length ? "" : "disabled"}> Show only my quotes</label>
       ${nHidden ? `<div class="btns"><button class="btn sm" id="qUnhide">Show the ${nHidden} hidden quote${nHidden === 1 ? "" : "s"} again</button></div>` : ""}</div>` : ""}</div>`;
 }
+// The keystone: the one habit in a running Behaviors focus, at the top of the start page with a single tap.
+function keystoneCard() {
+  const k = window.Behaviors && Behaviors.keystone ? Behaviors.keystone() : null;
+  if (!k) return "";
+  return `<div class="card kscard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>🎯 Keystone</h2><button class="btn sm" data-tab="beh" data-ksmanage="1">Focus</button></div>
+    ${k.items.map(x => `<div class="ksrow"><span class="ksname">${esc(x.name)}</span>${x.pos
+      ? `<button class="btn ${x.done ? "" : "primary"} sm" data-kstick="${x.id}" aria-pressed="${x.done}">${x.done ? "✓ Done today" : "Done"}</button>`
+      : `<span class="muted" style="font-size:.85rem">${x.done ? "slipped today" : "clean so far today"}</span>`}</div>`).join("")}
+    ${k.why ? `<p class="note" style="font-style:italic">“${esc(k.why)}”</p>` : ""}
+    ${k.met ? `<p class="note"><b>🎉 Goal reached!</b> It's becoming part of you.</p>` : ""}
+    ${k.rows.map(r => `<div class="ksbar"><span>${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>`;
+}
 function jumpCard() {
   const t = todayKey(), pin = pinned(), cat = pin && readingQueue(pin.id).length ? pin.id : null, nRead = readingQueue(cat).length;
   const evToday = state.events.filter(e => e.at.slice(0, 10) === t).reduce((a, e) => a + (e.n || 1), 0);
@@ -841,7 +862,7 @@ function renderToday() {
   const list = live.filter(n => isToday(n) && fits(n) && (n.status === "open" || (n.doneAt || "").slice(0, 10) === t))
     .sort((a, b) => (a.status === "done") - (b.status === "done") || (a.due || "9").localeCompare(b.due || "9"));
   const left = list.filter(n => n.status === "open").length, done = list.length - left;
-  $("#v-today").innerHTML = hello() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
+  $("#v-today").innerHTML = hello() + keystoneCard() + inboxCard() + morningCard() + quoteCard() + jumpCard() + `
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Today's list</h2><span class="label">${done} done · ${left} to go</span></div>
       <div class="cchips" style="margin:8px 0 4px"><span class="label" style="align-self:center">Where am I?</span><button data-where="" aria-pressed="${!where}">Anywhere</button>${state.contexts.map(c => `<button data-where="${c.id}" aria-pressed="${where === c.id}">${esc(c.name)}</button>`).join("")}</div>
       ${list.length ? `<div>${list.map(n => taskRow(n, t)).join("")}</div>` : `<div class="empty">${where ? "Nothing for here on today's list." : "Nothing on today's list yet. Tap ＋ Task at the top, or ☀ on any task."}</div>`}
@@ -1369,6 +1390,7 @@ document.addEventListener("click", ev => {
   if (el.classList.contains("libitem")) return; // real links: let them open
   if (el.tagName === "A") ev.preventDefault();
   if (el.id === "nbCreate") { createFromNewBox(); return; }
+  if (ds.kstick) { Behaviors.keystoneTick(ds.kstick); render(); return; }
   if (ds.libedit) { libEdit = ds.libedit; confirmDel = false; render(); return; }
   if (ds.libcancel !== undefined) { libEdit = null; confirmDel = false; render(); return; }
   if (ds.libdel) { confirmDel = "lib" + ds.libdel; render(); return; }
