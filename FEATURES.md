@@ -35,7 +35,20 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - A switch at the top: **Log** (Build/Avoid, Yes/No and Count behaviors, points per behavior, ⭐ day points,
   ‹ › to log past days), **Insights** (points per day, points by week, rates, streaks, one behavior up close),
   **Manage** (🎯 Focus, rename, points, archive). Backups are in ⚙ Data, for the whole app.
-- 🎯 **Focus**: pick a few behaviors; until you end it, only they count toward points and averages.
+- 🎯 **Focus behavior** 🧪 (data v5): the **one** behavior you're building right now. There's always one: with none, the start
+  page and the Log ask you to pick one. It counts **×3** its points (adjustable on the focus card; a change counts from that
+  day); every other behavior counts as usual. It can carry *why*, a goal ("done on 10 of the last 14 days": a missed day never
+  resets; or "keep it going N days"), the days it applies and a first day (back-date it, then fill in past days on the Log).
+  Progress shows on the Log and on a **🎯 Focus behavior** card at the top of the start page with one *Done* tap.
+  **🔑 Keystones**: mark the few behaviors with an outsized effect; they come first when picking. Ending a focus before its goal
+  asks *why* first. **💡 Ideas waiting their turn**: park new habit ideas instead of switching. Old focuses (sets of behaviors
+  where only they counted) keep that rule for their days. A "what's the difference?" note on the focus card and the glossary
+  explain behavior vs focus behavior vs keystone.
+- 📅 **Day types** 🧪 (optional, behaviors data v6): name your kinds of days (e.g. *Work day* Mon–Fri, *Day off* Sat–Sun) in
+  Manage; rename, add or retire them when life changes (history kept). Behaviors and focus behaviors can belong to day types;
+  **one focus behavior per day type**, so each day still shows just one. Change one date's type with one tap (Log or start
+  page). **Not today**: mark any behavior as not applying on a date. Days a behavior doesn't apply never count as missed
+  (rates, streaks, goals).
 - 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
 ### 📝 Events 🧪 (preview)
@@ -49,6 +62,13 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - Add a task in seconds: the next step, **Belongs to** (pick lists are grouped by kind with icons and show just names),
   where you can do it (contexts), ☀ on today's list (on by default), optional due date.
 - **Add another** keeps the form open with the same place and contexts, for typing several in a row.
+
+### ▶ Work session 🧪 (from any open task's editor)
+- Pick 10, 15 or 25 minutes and a big countdown shows with the task's name. A **parking lot** catches stray thoughts.
+- **I want to stop** first asks what's pulling you away (tired, bored, anxious, hungry, distracted, something else);
+  then *Keep going 2 more minutes* or *Stop now*. Understanding, not a rule. Decision record #35.
+- At the end: minutes worked, parked thoughts (save them to the journal), *Task done*, *Another round*.
+  Every session goes into your history. A reload mid-session picks up where you were.
 
 ### 🗂 Projects ✅
 - Every open project in one list; **the order is the priority** (#1 gets attention first).
@@ -80,6 +100,25 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   It starts as "🚀 Get me going" (your old getting-going reminders). A checkbox hides it. See issue #15.
 - 🗓 One-time bulk import of your existing reminders (Todoist, Docs, Trello), done by Sophie, not a user feature.
 
+### 📝 Daily review 🧪 (start page: "Plan my day", then a "My day" card)
+- One page per day, done in **one sitting**, then used all day (no evening check-in). Data v12 (`reviews`, safety copy first). Decision record #42.
+- 🔙 **Looking back at yesterday**: what went well, what could have gone better, what I'll do differently, yesterday's win.
+  🙏 **Grateful**. Then **today**:
+- 😮‍💨 **On my mind**: write what's weighing on you, tick it when it eases. Yesterday's un-eased worries are offered again.
+- 🎯 **High impact today**: up to 3 things (type one or pick one of your tasks; ticking a picked task marks it done).
+- 🪜 **Script**: the very next small physical steps, in order. A big *Next step* with "✓ Done, what's next?" (also on the
+  start page). Reorder steps; reuse yesterday's script in one tap.
+- 🧱 **Challenges** (what might get in the way today) and how you'll meet them, just before the script.
+  Everything saves as you type. Past days: arrows or the Past reviews list.
+- 🌅 **Get tomorrow started** (optional, same sitting): opens tomorrow's page early to jot down what you want to get done
+  and the first script steps. In the morning it's already waiting; skip it and nothing breaks.
+
+### 🔁 Routines 🧪 (from Jump in; data v13, issue #39)
+- A routine is a short, ordered list of steps you *do* (ideal morning, evening, daily rounds). Add, rename, reorder, delete.
+- On the daily review's Script, one tap adds a routine's steps to the **end** of the day's script (never replaces it), with
+  **Undo** right after. "＋ Today" in the list does the same. Not a commitment and never scored; logged as "routine-added".
+- Starting points (generic): Morning, Evening, Daily rounds. One tap makes your own copy to change.
+
 ### 📓 Journal 🧪 (from Jump in)
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
 - Tap Edit to change or delete one. Search appears once you have more than 3.
@@ -104,6 +143,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 ## ⚙ Data (button at the top right) ✅ (🧪 one backup for everything)
 - Counts of everything, **Export backup (everything)**: one file with the whole app, Behaviors included.
 - 🧪 **Cloud backup** for the whole app (same sign-in as Tally Ledger's): back up now, restore latest, automatic hourly.
+- 🧪 **Sync between devices** (step 1, decision record #48): every signed-in device sends the whole app a few seconds after a change,
+  and checks for a newer copy when opened or brought back into view (and every minute while open). With no unsent changes of its own,
+  it takes the newer copy by itself (safety copy first); if both devices changed, it asks which copy to keep. Step 2 (merge item by item) comes later.
 - **Import** (merges, never deletes; also takes old Tally Ledger backups and CSVs), **Erase everything** (with confirm).
 - Behaviors as CSV, for spreadsheets.
 - 🧪 **Storage used**: how much of the phone's ~5 MB for this website the app uses, safety copies included.

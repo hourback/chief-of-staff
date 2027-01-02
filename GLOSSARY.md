@@ -62,6 +62,7 @@ Version 0.1 · 2026-12-08 · all entries **Proposed** until the owner reviews th
 | **Belongs to** *(Proposed)* | Where an item sits in the life map, shown as a full path once chosen; pick lists show just names, grouped by kind. A task can belong to several projects, all equal. | Link |
 | **Impact** *(Proposed)* | How much a task moves your life forward: for now, how many projects it helps at once (⚡). | Priority |
 | **Library** *(Proposed)* | Hand-picked outside resources (podcasts, channels, websites). **My library** holds your own links. | Reminders, Plans |
+| **Work session** *(Proposed)* | A short, timed stretch with one task. "I want to stop" asks you to name the urge first. | Focus (Behaviors) |
 | **History** *(Proposed)* | The app's dated record of what you did, kept for looking back. | Event |
 | **Jump in** *(Proposed)* | The start page's quick buttons to the things you most often begin with. | |
 | **On today's list (☀)** | You picked this item for today. | Due |
@@ -92,6 +93,15 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 
 ## Behaviors module (from Tally Ledger)
 
+### Behavior, focus behavior, keystone: what's the difference?
+
+- A **behavior** is anything you do (or avoid) again and again and want to track: *shower before breakfast*, *read 20 minutes*, *no caffeine*. Every behavior you log counts toward your daily points, as it always has.
+- Your **focus behavior** is the **one** behavior you're building right now (if you use day types, one per kind of day, so each day still has just one). There's always exactly one: if you don't have one, the app asks you to pick one. It counts **extra** (3 times its points, unless you change that), it sits at the top of the start page with a Done button, and it can have a goal such as "done on 10 of the last 14 days". When it's part of you, you pick the next one.
+- A **keystone** (🔑) is a behavior with an **outsized effect** on the rest of your life. It's a lasting label: you mark it yourself, and it stays whether or not you're working on it now. Only a few behaviors are keystones. A keystone makes a good focus behavior, but your focus behavior doesn't have to be one.
+
+**Example day.** Your focus behavior is *Shower first* (1 point, counts ×3). You also do *Read* (+1) and slip once on *Caffeine* (−1). Your day: 3 + 1 − 1 = **+3 points**.
+
+
 | Term | Meaning | Not to be confused with |
 |---|---|---|
 | **Behavior** | Something you do (or avoid) repeatedly that you want to track. | Habit, Task |
@@ -111,11 +121,15 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | **Balance** | A running total that goes up and down (Build points minus slips). Proposed, not built. | XP |
 | **Logged day** | A day with at least one entry. Only logged days count toward averages. | Blank day |
 | **Blank day** | A day with no entries. It means "unknown", never "failed". | |
-| **Keystone** | A Build behavior so basic that skipping it costs points on any logged day, e.g. brush + floss. (Planned, not built yet.) | |
-| **Didn't do** | An explicit tap saying a keystone was not done. Nothing is ever assumed or filled in for you. (Planned.) | Blank |
+| **Keystone** | A behavior with an outsized effect on the rest of your life, marked 🔑 by you. A lasting label: only a few behaviors are keystones, and the mark stays whether or not you're working on it now. Reaching a goal doesn't remove it. (Replaces the old planned meaning, "skipping it costs points", which was never built.) | Focus behavior |
+| **Day type** *(Proposed)* | A kind of day you name yourself (e.g. *Work day*, *Day off*), with its usual weekdays. Behaviors and focus behaviors can belong to day types; on other days they don't count as missed. One date can be changed by hand. Optional. | Context (where a task can be done) |
+| **Not today** *(Proposed)* | A tap that marks a behavior as not applying on one date, so it doesn't count as missed. | Slip, Didn't do |
+| **Focus behavior** | The one behavior you're building right now; with day types, one per day type, so each day still has just one. There's always one for today (the app asks you to pick one when there's none). It counts extra toward points (×3 by default, adjustable; a change counts from that day), shows at the top of the start page, and can have a goal. Every other behavior counts as usual. (Chosen by the owner, Jan 2 2027, over "current keystone".) | Keystone, Current keystone (retired) |
+| **Parked idea** *(Proposed)* | A new habit or strategy saved for later so it can't bump the current focus. | |
+| **Didn't do** | An explicit tap saying a behavior was not done. Nothing is ever assumed or filled in for you. (Planned.) | Blank |
 | **Streak** | Days in a row you did a Build behavior. | Clean days |
 | **Clean days** | Days in a row with no slips of an Avoid behavior. | Streak |
-| **Focus** | A chosen set of behaviors that, for a while, are the only ones that count toward points, averages and charts. The others can still be logged but score nothing. No end date until you end it. Focus days keep their scores afterwards. (Chosen by the owner over "sprint", which implies a fixed length.) | Archive |
+| **Focus** | The stretch of time you're working on your focus behavior, from its first day until you end it. Days keep their scores after it ends. Focuses from before Jan 2027 were a *set* of behaviors where only they counted; those days keep that old rule. ("Focus" chosen by the owner over "sprint", which implies a fixed length.) | Archive |
 
 ## Events
 
@@ -130,6 +144,11 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | Term | Meaning |
 |---|---|
 | **On this device** | Your data is stored on your phone, not on a server. |
+| **Sync** *(Proposed)* | Keeping your devices on the same copy of your data, by themselves. |
+| **Daily review** | One page per day, done in one sitting: a short look back at yesterday (went well, could have gone better, do differently, yesterday's win), what I'm grateful for, then today: what's on my mind, high impact today, challenges, script. Used all day. | Daily plan (that was the working name) |
+| **Script** *(Proposed)* | The very next small physical steps, in order, on the daily review. | |
+| **Routine** *(Proposed)* | A short, ordered list of steps you do again and again (e.g. your ideal morning). One tap adds its steps to a day's script. Not a promise, never scored. | Reading (a reading is read; a routine is done), Plan |
+| **High impact** *(Proposed)* | The few things today that lift other things (easing a worry counts). At most 3. | Must-dos |
 | **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
 | **Inbox** *(Proposed)* | Suggested changes from a helper you trust, waiting for you to Apply or Skip. | Reminders |
 | **About** *(Proposed)* | The ⓘ page: what the app is, privacy, how to report a bug or suggest a feature, docs. |

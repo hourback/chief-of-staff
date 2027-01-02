@@ -99,6 +99,32 @@ affirmations, Beck Diet Solution tools.
   `openNewBox()`, `createFromNewBox()` (option value `__new:<kind>`; the select gets the new option and a change event).
 - Library (data v11): curated picks in the `LIBRARY` constant (app content, edit there); the user's own links in
   `state.library` [{id,title,url,note,created}]. Impact: `impact(n)` = projects/goals a task belongs to; chip at 2+.
+- Work session (#35): `ws` state in localStorage `chief-of-staff-v1-ws` {task, phase pick|run|stop|done, mins, began, end,
+  parked[], urges[]}; overlay `#ws` (`renderWs`, 1 s tick from `end`). Finished sessions: `state.log` {what:"work", ref, mins,
+  planned, urges, parked, stopped}. No data-format change.
+- Sync (#48, step 1): Supabase table `public.sync`, ONE row per user {user_id, device, payload (wholeApp), updated_at set by
+  trigger}. RLS own row. Code in behaviors.js (`syncNow`, `push`, `takeCopy`): device id + last seen `updated_at` + content
+  fingerprint in `tally-ledger-v1-cloud`; pushes are PATCH `updated_at=eq.<seen>` (optimistic lock). Taking a copy saves
+  `chief-of-staff-v1-before-sync` first. index.html hooks: `appReplace` (cosReplace), `appEmpty`, `onSync`; `save()` calls
+  `Behaviors.changed()`. Conflict card `#syncAsk`. Hourly backups to `public.backups` unchanged.
+- Routines (#39): data v13 `state.routines` [{id, name, steps[{id,text}], created, updated}]; `renderRoutines()` (#v-routines,
+  tab "routines" via Jump in), `rtAdd(day, id)` appends copies of the steps to `reviews[day].script` (`rtDrop` = Undo),
+  `ROUTINE_IDEAS` = generic starting points (app content). Never scored.
+- Daily review (#42): data v12 `state.reviews` [{id, day, worries[{id,text,eased}], musts[{id,text,ref,done}] max 3,
+  script[{id,text,done}], challenges[{id,text,way}], well/better/differently/grateful/win, created, updated}]. View `#v-review`
+  (`renderReview`, `rvDay` null = today), start-page `reviewCard()`. A day's record is created only on first write (`rvGet`).
+  Log lines: "review", "worry-eased", "must-done". When merging with sync (#49): add `state.reviews` to `cosEmpty()`.
+- Commitment (behaviors data v5): focus {why, goal {hits, of}|{days}, on [weekdays], met, endReason}; `progress(f, t)` counts
+  hits over the last `of` applicable days since start (negative = clean day; today only once logged). `state.parked`.
+  Behavior `keystone: true` = lasting 🔑 mark (outsized-impact behaviors). Focus behavior: focus `mode: "boost"` holds ONE
+  behavior; all behaviors count, it counts `xOn(f, d)` times (`xs` [{from, x}], default `FOCUS_X` = 3) via `mult()` in
+  `dayPoints`. Focuses without `mode` are the old rule (only their behaviors count: `counts()`), kept for their days.
+  Label `FOCUS_WORD`. Start-page card: `focusNowCard()` in index.html via `Behaviors.focusNow()` ({empty:true} = ask to
+  pick one) / `focusTick(id)` / `manage()`.
+- Day types (behaviors data v6): `state.dayTypes` [{id,name,days[0-6],archived}], `state.dayOv` {date: typeId}, `state.na`
+  {"bId|date": true}. `typeOn(d)`, `bApplies(b,d)`, `fApplies(f,d)`; `focusOn(d)` = the running focus that applies on d.
+  Running focuses never overlap (`overlap(types, types)`; missing types = every day). Rates/streaks/goals skip days a
+  behavior doesn't apply. API `setDayType(d, id)`.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,
