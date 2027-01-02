@@ -102,8 +102,9 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 
 ### 📝 Daily review 🧪 (start page: "Plan my day", then a "My day" card)
 - One page per day, done in **one sitting**, then used all day (no evening check-in). Data v12 (`reviews`, safety copy first). Decision record #42.
-- 🔙 **Looking back at yesterday**: what went well, what could have gone better, what I'll do differently, yesterday's win.
-  🙏 **Grateful**. Then **today**:
+- 🔙 **Looking back at yesterday**: what went well, what could have gone better, what I'll do differently (short bulleted lists,
+  data v14; older text became one bullet per line), yesterday's win (one line).
+  🙏 **Grateful** (a list). Then **today**:
 - 😮‍💨 **On my mind**: write what's weighing on you, tick it when it eases. Yesterday's un-eased worries are offered again.
 - 🎯 **High impact today**: up to 3 things (type one or pick one of your tasks; ticking a picked task marks it done).
 - 🪜 **Script**: the very next small physical steps, in order. A big *Next step* with "✓ Done, what's next?" (also on the
