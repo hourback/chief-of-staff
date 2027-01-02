@@ -44,6 +44,11 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   asks *why* first. **💡 Ideas waiting their turn**: park new habit ideas instead of switching. Old focuses (sets of behaviors
   where only they counted) keep that rule for their days. A "what's the difference?" note on the focus card and the glossary
   explain behavior vs focus behavior vs keystone.
+- 📅 **Day types** 🧪 (optional, behaviors data v6): name your kinds of days (e.g. *Work day* Mon–Fri, *Day off* Sat–Sun) in
+  Manage; rename, add or retire them when life changes (history kept). Behaviors and focus behaviors can belong to day types;
+  **one focus behavior per day type**, so each day still shows just one. Change one date's type with one tap (Log or start
+  page). **Not today**: mark any behavior as not applying on a date. Days a behavior doesn't apply never count as missed
+  (rates, streaks, goals).
 - 🗓 Next: the old Tally Ledger address opens Chief of Staff instead (issue #13, step 4).
 
 ### 📝 Events 🧪 (preview)

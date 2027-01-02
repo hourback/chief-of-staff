@@ -121,6 +121,10 @@ affirmations, Beck Diet Solution tools.
   `dayPoints`. Focuses without `mode` are the old rule (only their behaviors count: `counts()`), kept for their days.
   Label `FOCUS_WORD`. Start-page card: `focusNowCard()` in index.html via `Behaviors.focusNow()` ({empty:true} = ask to
   pick one) / `focusTick(id)` / `manage()`.
+- Day types (behaviors data v6): `state.dayTypes` [{id,name,days[0-6],archived}], `state.dayOv` {date: typeId}, `state.na`
+  {"bId|date": true}. `typeOn(d)`, `bApplies(b,d)`, `fApplies(f,d)`; `focusOn(d)` = the running focus that applies on d.
+  Running focuses never overlap (`overlap(types, types)`; missing types = every day). Rates/streaks/goals skip days a
+  behavior doesn't apply. API `setDayType(d, id)`.
 - Assistant inbox: Supabase table `public.inbox` (RLS: own rows; select/insert/update). Contract in `INBOX.md`,
   agent guide in `AI-STARTER.md`. `behaviors.js` exposes `signedIn`, `inboxPending`, `inboxMark` (same cloud session).
   `index.html`: `loadInbox` (on start + when visible, at most once a minute), start-page card, `#v-inbox` review,

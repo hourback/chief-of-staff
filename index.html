@@ -167,7 +167,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .rvtick{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--surface);font-weight:700;color:var(--accent)}
 .rvtick[aria-pressed=true]{border-color:var(--accent)}
 .rvnext{margin:8px 0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rvbig{font-size:1.25rem;font-weight:600;margin:4px 0 10px}
-.rvway{width:100%;margin:4px 0 8px}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}.rtname{width:100%;font-size:1.2rem;font-weight:600;margin:10px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
+.rvway{width:100%;margin:4px 0 8px}#v-beh .dayline,.kscard .dayline{margin:4px 0 8px;font-size:.9rem}.dayline select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}#v-beh .nabtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.78rem;cursor:pointer}#v-beh .dtrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#v-beh .dtrow input[type=text],#v-beh .dtrow>input{flex:1 1 140px;min-width:0}#v-beh .fblock{padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:8px}#v-beh .fpickbox h3{margin:6px 0}#v-beh .btypes{margin-top:4px;gap:4px}#v-beh .btypes button{font-size:.78rem;padding:2px 8px}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}.rtname{width:100%;font-size:1.2rem;font-weight:600;margin:10px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
 .rvpast{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:var(--ink)}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
@@ -637,8 +637,9 @@ function focusNowCard() {
   const k = window.Behaviors && Behaviors.focusNow ? Behaviors.focusNow() : null;
   if (!k) return "";
   const title = esc(k.label[0].toUpperCase() + k.label.slice(1));
-  if (k.empty) return `<div class="card kscard"><h2>🎯 ${title}</h2><p class="note">You don't have one right now. Pick the one behavior that matters most, and it counts extra until it's part of you.</p><div class="btns"><button class="btn primary sm" data-tab="beh" data-ksmanage="1">Pick my focus behavior</button></div></div>`;
-  return `<div class="card kscard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>🎯 ${title}</h2><button class="btn sm" data-tab="beh" data-ksmanage="1">Manage</button></div>
+  const dt = k.dayType ? `<div class="dayline">📅 <select data-dayovhome="${todayKey()}" aria-label="Kind of day today">${k.dayType.id ? "" : `<option value="">No day type</option>`}${k.dayType.types.map(x => `<option value="${x.id}"${x.id === k.dayType.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>${k.dayType.changed ? ` <span class="muted">changed for today</span>` : ""}</div>` : "";
+  if (k.empty) return `<div class="card kscard"><h2>🎯 ${title}</h2>${dt}<p class="note">${k.forType ? `No focus behavior for ${esc(k.forType)}s yet.` : "You don't have one right now."} Pick the one behavior that matters most, and it counts extra until it's part of you.</p><div class="btns"><button class="btn primary sm" data-tab="beh" data-ksmanage="1">Pick my focus behavior</button></div></div>`;
+  return `<div class="card kscard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>🎯 ${title}</h2><button class="btn sm" data-tab="beh" data-ksmanage="1">Manage</button></div>${dt}
     ${k.items.map(x => `<div class="ksrow"><span class="ksname">${esc(x.name)}</span>${x.pos
       ? `<button class="btn ${x.done ? "" : "primary"} sm" data-kstick="${x.id}" aria-pressed="${x.done}">${x.done ? "✓ Done today" : "Done"}</button>`
       : `<span class="muted" style="font-size:.85rem">${x.done ? "slipped today" : "clean so far today"}</span>`}</div>`).join("")}
@@ -1784,6 +1785,7 @@ document.addEventListener("click", ev => {
   }
 });
 document.addEventListener("change", ev => {
+  if (ev.target.dataset && ev.target.dataset.dayovhome) { if (window.Behaviors && Behaviors.setDayType) Behaviors.setDayType(ev.target.dataset.dayovhome, ev.target.value); render(); return; }
   if (ev.target.id === "rtRename") { const x = state.routines.find(y => y.id === rtOpen), v = ev.target.value.trim(); if (x && v && v !== x.name) { x.name = v; x.updated = new Date().toISOString(); save(); toast("Renamed"); } return; }
   const el = ev.target; if (el.closest && el.closest("#v-beh")) return;
   if (el.dataset && el.dataset.rvpick && el.value) { const r = rvGet(el.dataset.rvpick), n = byId(el.value); if (n && r.musts.length < MUST_MAX) { r.musts.push({ id: uid(), text: n.title, ref: n.id }); rvTouch(r); save(); } render(); return; }
