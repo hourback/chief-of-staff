@@ -149,3 +149,5 @@ affirmations, Beck Diet Solution tools.
 - Preserve user data through every change. Small PRs. The owner merges, or asks for a merge.
 - Ask the owner before structural changes (repo layout, history merges, visibility).
 - Update this file in the same PR.
+
+- License: all rights reserved (LICENSE, owner decision 2027-01-02). Every code file starts with a copyright line; keep it in new files. The About screen shows `ABOUT.copyright`.
