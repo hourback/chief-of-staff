@@ -90,6 +90,8 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
   start page). Reorder steps; reuse yesterday's script in one tap.
 - 🧱 **Challenges** (what might get in the way today) and how you'll meet them, just before the script.
   Everything saves as you type. Past days: arrows or the Past reviews list.
+- 🌅 **Get tomorrow started** (optional, same sitting): opens tomorrow's page early to jot down what you want to get done
+  and the first script steps. In the morning it's already waiting; skip it and nothing breaks.
 
 ### 📓 Journal 🧪 (from Jump in)
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
