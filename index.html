@@ -602,12 +602,12 @@ function quoteCard() {
 function keystoneCard() {
   const k = window.Behaviors && Behaviors.keystone ? Behaviors.keystone() : null;
   if (!k) return "";
-  return `<div class="card kscard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>🎯 Keystone</h2><button class="btn sm" data-tab="beh" data-ksmanage="1">Focus</button></div>
+  return `<div class="card kscard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>🎯 ${esc(k.label[0].toUpperCase() + k.label.slice(1))}</h2><button class="btn sm" data-tab="beh" data-ksmanage="1">Focus</button></div>
     ${k.items.map(x => `<div class="ksrow"><span class="ksname">${esc(x.name)}</span>${x.pos
       ? `<button class="btn ${x.done ? "" : "primary"} sm" data-kstick="${x.id}" aria-pressed="${x.done}">${x.done ? "✓ Done today" : "Done"}</button>`
       : `<span class="muted" style="font-size:.85rem">${x.done ? "slipped today" : "clean so far today"}</span>`}</div>`).join("")}
     ${k.why ? `<p class="note" style="font-style:italic">“${esc(k.why)}”</p>` : ""}
-    ${k.met ? `<p class="note"><b>🎉 Goal reached!</b> It's becoming part of you.</p>` : ""}
+    ${k.met ? `<p class="note"><b>🎉 Goal reached!</b> It stays a 🔑 keystone. Pick your next one in Focus.</p>` : ""}
     ${k.rows.map(r => `<div class="ksbar"><span>${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>`;
 }
 function jumpCard() {

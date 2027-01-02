@@ -82,6 +82,7 @@ const focusOn = d => (state.focuses || []).find(f => f.start <= d && (!f.end || 
 // Commitment (v5): a focus may carry why (text), goal ({hits, of}: done on `hits` of the last `of` days it applies,
 // or {days}: keep it going that many days), and on ([weekdays 0-6] it applies; missing = every day). "Done" for a negative
 // behavior means a clean day. Today counts only once it has an entry (so an unfinished day never drags the count down).
+const CURRENT_KS = "current keystone"; // the one behavior being committed to (the running focus); one place to rename it
 const applies = (f, d) => !f.on || !f.on.length || f.on.includes(parseKey(d).getDay());
 const hitOn = (b, d) => has(b.id, d) === (b.polarity === "pos");
 const goalText = f => !f.goal ? "" : f.goal.days ? `keep it going for ${f.goal.days} days` : `done on ${f.goal.hits} of the last ${f.goal.of} days${f.on && f.on.length && f.on.length < 7 ? " it applies" : ""}`;
@@ -472,15 +473,16 @@ function focusCard() {
       <p class="note">Since ${fmtDay(f.start)}, only these count toward points, averages and charts: <b>${names(f.behaviors)}</b>.</p>
       ${f.why ? `<p class="fwhy">“${esc(f.why)}”</p>` : ""}
       ${goal ? `<p class="note">🏁 Goal: ${goal}</p>` : ""}
-      ${pr ? `<div class="fprog">${pr.met ? `<p><b>🎉 Goal reached!</b> It's becoming part of you. End the focus to pick the next one, or keep going.</p>` : ""}${pr.rows.map(r => `<div class="fbar"><span>${esc(r.name)}</span><span class="muted">${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>` : ""}
+      ${pr ? `<div class="fprog">${pr.met ? `<p><b>🎉 Goal reached!</b> It's becoming part of you, and it stays a 🔑 keystone. End the focus to pick your next ${CURRENT_KS}, or keep going.</p>` : ""}${pr.rows.map(r => `<div class="fbar"><span>${esc(r.name)}</span><span class="muted">${r.text}</span><i style="--p:${Math.min(100, Math.round(100 * r.frac))}%"></i></div>`).join("")}</div>` : ""}
       ${endUi}
       ${parked}
       <p class="note">Focus days keep their scores after the focus ends. To change the set, end this focus and start a new one.</p>${hist}</div>`;
   }
   const list = active(), dow = ["S", "M", "T", "W", "T", "F", "S"];
   return `<div class="card"><h2>🎯 Focus</h2>
-      <p class="note">Pick the one habit that matters most right now (one is best) and stick with it until it's part of you. Until you end the focus, only it counts toward points, averages and charts. Nothing is archived or deleted, and you can still log the rest.</p>
-      ${list.length ? `<div class="fpick">${list.map(b => `<label><input type="checkbox" data-fpick="${b.id}"><span>${esc(b.name)}</span></label>`).join("")}</div>
+      <p class="note">Pick your <b>${CURRENT_KS}</b>: the one behavior that matters most right now (one is best) and stick with it until it's part of you. Until you end the focus, only it counts toward points, averages and charts. Nothing is archived or deleted, and you can still log the rest.</p>
+      ${list.length ? `<div class="fpick">${list.slice().sort((a, b) => !!b.keystone - !!a.keystone).map(b => `<label><input type="checkbox" data-fpick="${b.id}"><span>${b.keystone ? "🔑 " : ""}${esc(b.name)}</span></label>`).join("")}</div>
+      <p class="note">🔑 = your keystones (mark them in the list below). Your next current keystone is a good pick from these.</p>
       <label class="label" for="b-fWhy" style="display:block;margin-top:10px">Why this, why now? (optional)</label><input id="b-fWhy" maxlength="160" autocomplete="off" placeholder="e.g. Everything goes better when I start early" style="width:100%">
       <span class="label" style="display:block;margin-top:10px">Stick with it until…</span>
       <div class="fgoal">
@@ -503,11 +505,11 @@ function renderData() {
     <div class="card manage"><h2>Behaviors</h2>
       <div class="rows">${all.map(b => `<div class="row"><div style="min-width:0">
           <input value="${esc(b.name)}" data-rename="${b.id}" aria-label="Name">
-          <div class="muted" style="font-size:.78rem;margin-top:4px">${b.polarity === "pos" ? "Positive" : "Negative"} · ${isCount(b) ? "Count" : "Yes/No"} · ${state.entries.filter(e => e.b === b.id).length} entries${b.archived ? " · archived" : ""}</div>
+          <div class="muted" style="font-size:.78rem;margin-top:4px">${b.keystone ? "🔑 Keystone · " : ""}${b.polarity === "pos" ? "Positive" : "Negative"} · ${isCount(b) ? "Count" : "Yes/No"} · ${state.entries.filter(e => e.b === b.id).length} entries${b.archived ? " · archived" : ""}</div>
           <label class="wt">Points <input type="number" inputmode="numeric" min="0" max="100" step="1" value="${ptsOn(b, todayKey())}" data-weight="${b.id}" aria-label="Points for ${esc(b.name)}"> pts${isCount(b) ? " each" : ""}</label></div>
           <div class="btns">${pendingConfirm === "del:" + b.id
             ? `<button class="btn sm danger" data-del-yes="${b.id}">Delete with entries</button><button class="btn sm" data-cancel>Keep</button>`
-            : `<button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-kindflip="${b.id}" title="Switch Yes/No or Count">${isCount(b) ? "#" : "✓"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
+            : `<button class="btn sm" data-keyflip="${b.id}" title="${b.keystone ? "Not a keystone" : "Mark as a keystone"}" aria-pressed="${!!b.keystone}" aria-label="Keystone">🔑</button><button class="btn sm" data-flip="${b.id}" title="Switch positive/negative">${b.polarity === "pos" ? "+" : "−"}</button><button class="btn sm" data-kindflip="${b.id}" title="Switch Yes/No or Count">${isCount(b) ? "#" : "✓"}</button><button class="btn sm" data-arch="${b.id}">${b.archived ? "Restore" : "Archive"}</button><button class="btn sm danger" data-del="${b.id}" aria-label="Delete">✕</button>`}</div></div>`).join("") || `<div class="empty">No behaviors yet.</div>`}</div>
       <p class="note">Archiving hides a behavior from the Log and charts but keeps its history. Points = what a behavior earns when done (or costs per slip). New points count from today on; past days keep their old points.</p></div>
     <p class="note">Backup, export, import and erase are in <b>⚙ Data</b> (top right), for the whole app at once.</p>`;
 }
@@ -543,6 +545,7 @@ root.addEventListener("click", async ev => {
   if (ds.pol) { newPol = ds.pol; root.querySelectorAll("[data-pol]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pol === newPol)); return; }
   if (ds.range) { range = +ds.range; saveUi(); render(); return; }
   if (ds.flip) { const b = byId(ds.flip); b.polarity = b.polarity === "pos" ? "neg" : "pos"; save(); render(); return; }
+  if (ds.keyflip) { const b = byId(ds.keyflip); if (b.keystone) delete b.keystone; else b.keystone = true; save(); render(); toast(b.keystone ? "🔑 Marked as a keystone" : "No longer a keystone"); return; }
   if (ds.arch) { const b = byId(ds.arch); b.archived = !b.archived; save(); render(); return; }
   if (ds.del) { pendingConfirm = "del:" + ds.del; render(); return; }
   if (ds.delYes) { state.behaviors = state.behaviors.filter(b => b.id !== ds.delYes); state.entries = state.entries.filter(e => e.b !== ds.delYes); pendingConfirm = null; reindex(); save(); render(); toast("Deleted"); return; }
@@ -612,7 +615,7 @@ return {
     if (!mounted) return null; reload();
     const t = todayKey(), f = focusOn(t); if (!f || f.end) return null;
     const pr = progress(f, t);
-    return { why: f.why || "", goal: goalText(f), met: !!(pr && pr.met),
+    return { label: CURRENT_KS, why: f.why || "", goal: goalText(f), met: !!(pr && pr.met),
       items: f.behaviors.map(byId).filter(Boolean).map(b => ({ id: b.id, name: b.name, pos: b.polarity === "pos", done: has(b.id, t), count: isCount(b) })),
       rows: pr ? pr.rows.map(r => ({ name: r.name, text: r.text, frac: r.frac })) : [] };
   },
