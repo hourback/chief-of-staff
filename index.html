@@ -167,7 +167,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .rvtick{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--surface);font-weight:700;color:var(--accent)}
 .rvtick[aria-pressed=true]{border-color:var(--accent)}
 .rvnext{margin:8px 0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rvbig{font-size:1.25rem;font-weight:600;margin:4px 0 10px}
-.rvway{width:100%;margin:4px 0 8px}#v-beh .dayline,.kscard .dayline{margin:4px 0 8px;font-size:.9rem}.dayline select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}#v-beh .nabtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.78rem;cursor:pointer}#v-beh .dtrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#v-beh .dtrow input[type=text],#v-beh .dtrow>input{flex:1 1 140px;min-width:0}#v-beh .fblock{padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:8px}#v-beh .fpickbox h3{margin:6px 0}#v-beh .btypes{margin-top:4px;gap:4px}#v-beh .btypes button{font-size:.78rem;padding:2px 8px}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}.rtname{width:100%;font-size:1.2rem;font-weight:600;margin:10px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
+.rvway{width:100%;margin:4px 0 8px}#v-beh .dayline,.kscard .dayline{margin:4px 0 8px;font-size:.9rem}.dayline select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}#v-beh .nabtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;font:inherit;font-size:.78rem;cursor:pointer}#v-beh .dtrow{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#v-beh .dtrow input[type=text],#v-beh .dtrow>input{flex:1 1 140px;min-width:0}#v-beh .fblock{padding:6px 0 10px;border-bottom:1px solid var(--line);margin-bottom:8px}#v-beh .fpickbox h3{margin:6px 0}#v-beh .btypes{margin-top:4px;gap:4px}#v-beh .btypes button{font-size:.78rem;padding:2px 8px}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}.rtname{width:100%;font-size:1.2rem;font-weight:600;margin:10px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.rvdot{width:22px;text-align:center;color:var(--muted);flex:none}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
 .rvpast{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:var(--ink)}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
@@ -418,13 +418,14 @@ const rank = k => KINDS.indexOf(k);
 //     script:[{id,text,done?}] (ordered), challenges:[{id,text,way?}], well?, better?, differently?, grateful?, win?, created, updated?}]
 // v13: routines:[{id, name, steps:[{id,text}] (ordered), created, updated?}] (a routine is done, not read: one tap adds
 //     its steps to a day's script; never a commitment, never scored).
-const DATA_V = 13;
+// v14: review well/better/differently/grateful are lists [{id,text}] (were free text: one item per line). win stays text.
+const DATA_V = 14;
 const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
-  12: s => ({ ...s, routines: [] }),
+  12: s => ({ ...s, routines: [] }), 13: s => ({ ...s, reviews: (s.reviews || []).map(rvNorm) }),
   5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }), 8: s => ({ ...s, contexts: STARTER_CTX(), journal: [], log: [] }),
   // v10: a task belongs to any number of places, all equal. A task with no first place but an "is also part of" link gets that place.
   9: s => { const nodes = (s.nodes || []).map(n => ({ ...n })), links = [...(s.links || [])], has = id => nodes.some(x => x.id === id);
@@ -456,7 +457,7 @@ function load() {
 }
 const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [], reviews: [], routines: [] });
 let state = load() || empty();
-function fill() { if (tooNew) return; state.routines = state.routines || []; state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.reviews = state.reviews || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+function fill() { if (tooNew) return; state.routines = state.routines || []; if (state.reviews) state.reviews = state.reviews.map(rvNorm); state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.reviews = state.reviews || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 fill();
 // Sync (issue #48): take a whole copy from another device. The caller keeps a safety copy first.
 function cosReplace(pl) {
@@ -748,14 +749,18 @@ function renderJournal() {
 // gone better, do differently, yesterday's win), what I'm grateful for, then TODAY: what's on my mind, my high-impact few,
 // challenges and how I'll meet them, and the script (the very next small physical steps). No evening check-in. A day's page is only
 // created when you write something on it. Past days stay readable and editable.
-const RV_LISTS = ["worries", "musts", "script", "challenges"], RV_FIELDS = ["well", "better", "differently", "grateful", "win"], MUST_MAX = 3;
+const RV_NOTES = ["well", "better", "differently", "grateful"]; // simple bullet lists (no tick)
+const RV_LISTS = ["worries", "musts", "script", "challenges", ...RV_NOTES], RV_FIELDS = ["win"], MUST_MAX = 3;
+// Older reviews kept these as free text: each non-empty line becomes one bullet (leading "-", "•", "*" dropped). Nothing is lost.
+// (keys written out: this runs during load, before RV_NOTES exists)
+function rvNorm(r) { if (!r) return r; for (const k of ["well", "better", "differently", "grateful"]) if (typeof r[k] === "string") r[k] = r[k].split(/\r?\n/).map(x => x.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean).map(text => ({ id: uid(), text })); return r; }
 let rvDay = null; // null = today; tomorrow is allowed ("Get tomorrow started")
 const rvCur = () => { const t = todayKey(); return rvDay && rvDay <= rvAddDays(t, 1) ? rvDay : t; };
 const rvAddDays = (k, n) => { const d = new Date(k + "T12:00"); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const rvOf = day => state.reviews.find(r => r.day === day);
 function rvGet(day) {
   let r = rvOf(day);
-  if (!r) { r = { id: uid(), day, worries: [], musts: [], script: [], challenges: [], created: new Date().toISOString() }; state.reviews.push(r); logIt("review", day); }
+  if (!r) { r = { id: uid(), day, worries: [], musts: [], script: [], challenges: [], well: [], better: [], differently: [], grateful: [], created: new Date().toISOString() }; state.reviews.push(r); logIt("review", day); }
   return r;
 }
 const rvTouch = r => { r.updated = new Date().toISOString(); };
@@ -772,6 +777,7 @@ function reviewCard() {
 const rvItem = (list, x, day, extra = "", noDel) => `<div class="rvitem ${x.done || x.eased ? "done" : ""}">
   <button class="rvtick" data-rvtick="${day}|${list}|${x.id}" aria-label="${list === "worries" ? "Eased" : "Done"}" aria-pressed="${!!(x.done || x.eased)}">${x.done || x.eased ? "✓" : ""}</button>
   <span class="rvtext">${esc(x.text)}</span>${extra}${noDel ? "" : `<button class="btn sm" data-rvdel="${day}|${list}|${x.id}" aria-label="Remove">✕</button>`}</div>`;
+const rvNote = (list, x, day) => `<div class="rvitem"><span class="rvdot" aria-hidden="true">•</span><span class="rvtext">${esc(x.text)}</span><button class="btn sm" data-rvdel="${day}|${list}|${x.id}" aria-label="Remove">✕</button></div>`;
 const rvAdd = (list, ph, label) => `<form class="addrow rvform" data-rvlist="${list}" style="margin-top:6px"><input name="t" maxlength="160" placeholder="${ph}" autocomplete="off" aria-label="${label}"><button class="btn sm" type="submit">Add</button></form>`;
 function renderReview() {
   const t = todayKey(), day = rvCur(), r = rvOf(day) || { worries: [], musts: [], script: [], challenges: [] }, isToday = day === t, isTmrw = day > t;
@@ -781,17 +787,18 @@ function renderReview() {
   const musts = r.musts || [], next = rvNext(r);
   const open = state.nodes.filter(n => n.kind === "task" && n.status === "open" && !musts.some(m => m.ref === n.id)).sort((a, b) => impact(b) - impact(a) || a.title.localeCompare(b.title));
   const past = state.reviews.filter(x => x.day !== day && x.day <= t && rvHas(x)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 30);
+  const notes = (k, label, ph) => `<span class="label" style="display:block;margin-top:10px">${label}</span>${(r[k] || []).map(x => rvNote(k, x, day)).join("")}${rvAdd(k, ph, label)}`;
   const field = (k, label, ph) => `<label class="label" for="rv-${k}" style="display:block;margin-top:10px">${label}</label><textarea id="rv-${k}" class="whoedit rvta" rows="2" data-rvfield="${k}" placeholder="${ph}">${esc(r[k] || "")}</textarea>`;
   $("#v-review").innerHTML = `
     <div class="datebar"><button data-rvday="${rvAddDays(day, -1)}" aria-label="Previous day">‹</button><div class="d"><strong>${isToday ? "Today" : isTmrw ? "Tomorrow" : fmtDayLong(day)}</strong></div><button data-rvday="${rvAddDays(day, 1)}" aria-label="Next day" ${isTmrw ? "disabled" : ""}>›</button></div>
     ${isTmrw ? `<div class="card"><h2>🌅 Getting tomorrow started</h2><p class="note">${fmtDayLong(day)}. Jot down what you want to get done and your first few steps. In the morning they'll be waiting for you. The look back, gratitude, what's on your mind and challenges can wait until then.</p></div>` : `
-    <div class="card"><h2>🔙 Looking back at yesterday</h2><p class="note">${fmtDayLong(rvAddDays(day, -1))}. A quick look back, then on to today. It saves as you type.</p>
-      ${field("well", "What went well", "Give yourself credit, even for small things")}
-      ${field("better", "What could have gone better", "No blame, just notice")}
-      ${field("differently", "What I'll do differently", "One small change")}
+    <div class="card"><h2>🔙 Looking back at yesterday</h2><p class="note">${fmtDayLong(rvAddDays(day, -1))}. A quick look back, then on to today. One short line per item.</p>
+      ${notes("well", "What went well", "Give yourself credit, even for small things")}
+      ${notes("better", "What could have gone better", "No blame, just notice")}
+      ${notes("differently", "What I'll do differently", "One small change")}
       ${field("win", "Yesterday's win", "")}</div>
     <div class="card"><h2>🙏 Grateful</h2>
-      ${field("grateful", "I'm grateful for", "")}</div>
+      ${notes("grateful", "I'm grateful for", "Something or someone")}</div>
     <p class="label rvsec">${isToday ? "Today" : fmtDayLong(day)}</p>
     <div class="card"><h2>😮‍💨 On my mind</h2><p class="note">Name what's weighing on you. Writing it down is the first step to easing it. Tick it when it eases.</p>
       ${(r.worries || []).map(w => rvItem("worries", w, day)).join("")}
@@ -1823,7 +1830,7 @@ document.addEventListener("submit", ev => {
     x.steps.push({ id: uid(), text: v }); x.updated = new Date().toISOString(); save(); render(); const f = $("#rtStepForm input"); if (f) f.focus(); return; }
   if (ev.target.dataset && ev.target.dataset.rvlist) { ev.preventDefault(); const l = ev.target.dataset.rvlist, v = ev.target.elements.t.value.trim(); if (!v) return;
     const r = rvGet(rvCur()); if (l === "musts" && r.musts.length >= MUST_MAX) return;
-    r[l].push({ id: uid(), text: v }); rvTouch(r); save(); render(); const f = $(`form[data-rvlist="${l}"] input`); if (f) f.focus(); return; }
+    (r[l] = r[l] || []).push({ id: uid(), text: v }); rvTouch(r); save(); render(); const f = $(`form[data-rvlist="${l}"] input`); if (f) f.focus(); return; }
   if (ev.target.id === "b-authForm") { ev.preventDefault(); window.Behaviors.cloudSubmit(); return; }
   if (ev.target.id === "qaForm") { ev.preventDefault(); const title = $("#qaTitle").value.trim(); if (!title) { toast("Name the task first"); return; }
     const n = addNode("task", title, $("#qaParent").value || null); if (qa.ctx.length) n.ctx = [...qa.ctx]; n.today = !!qa.today; n.due = $("#qaDue").value || null; save();
