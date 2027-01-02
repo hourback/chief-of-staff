@@ -100,6 +100,12 @@ Live at https://www.alijnabavi.info/chief-of-staff/ (install it on your phone fr
 - 🌅 **Get tomorrow started** (optional, same sitting): opens tomorrow's page early to jot down what you want to get done
   and the first script steps. In the morning it's already waiting; skip it and nothing breaks.
 
+### 🔁 Routines 🧪 (from Jump in; data v13, issue #39)
+- A routine is a short, ordered list of steps you *do* (ideal morning, evening, daily rounds). Add, rename, reorder, delete.
+- On the daily review's Script, one tap adds a routine's steps to the **end** of the day's script (never replaces it), with
+  **Undo** right after. "＋ Today" in the list does the same. Not a commitment and never scored; logged as "routine-added".
+- Starting points (generic): Morning, Evening, Daily rounds. One tap makes your own copy to change.
+
 ### 📓 Journal 🧪 (from Jump in)
 - Write what's on your mind; entries are dated and timed, newest first, grouped by day.
 - Tap Edit to change or delete one. Search appears once you have more than 3.

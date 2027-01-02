@@ -167,7 +167,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
 .rvtick{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);background:var(--surface);font-weight:700;color:var(--accent)}
 .rvtick[aria-pressed=true]{border-color:var(--accent)}
 .rvnext{margin:8px 0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rvbig{font-size:1.25rem;font-weight:600;margin:4px 0 10px}
-.rvway{width:100%;margin:4px 0 8px}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
+.rvway{width:100%;margin:4px 0 8px}.linkbtn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}.rtname{width:100%;font-size:1.2rem;font-weight:600;margin:10px 0 4px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}.rvsec{margin:18px 4px 6px;font-size:.8rem}textarea.whoedit.rvta{min-height:64px;height:auto}.rvpick{width:100%;margin-top:6px}
 .rvpast{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 0;color:var(--ink)}
 #v-beh .banner{margin-top:14px;padding:12px 14px;border:1px dashed var(--accent);border-radius:12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 #v-beh .banner p{margin:0;min-width:0;flex:1 1 220px;font-size:.9rem}
@@ -338,6 +338,7 @@ textarea#importBox{width:100%;height:90px;border:1px solid var(--line);border-ra
   <section class="view about" id="v-about" hidden></section>
   <section class="view" id="v-read" hidden></section>
   <section class="view" id="v-plans" hidden></section>
+  <section class="view" id="v-routines" hidden></section>
   <section class="view" id="v-inbox" hidden></section>
   <section class="view" id="v-journal" hidden></section>
   <section class="view" id="v-library" hidden></section>
@@ -405,12 +406,15 @@ const rank = k => KINDS.indexOf(k);
 //     looking back and later analysis: "who-read", "plan-open", "task-done", "commit"…), settings.where (context filter).
 // v12: reviews:[{id, day:"YYYY-MM-DD", worries:[{id,text,eased?}], musts:[{id,text,ref?(task id),done?}] (max 3),
 //     script:[{id,text,done?}] (ordered), challenges:[{id,text,way?}], well?, better?, differently?, grateful?, win?, created, updated?}]
-const DATA_V = 12;
+// v13: routines:[{id, name, steps:[{id,text}] (ordered), created, updated?}] (a routine is done, not read: one tap adds
+//     its steps to a day's script; never a commitment, never scored).
+const DATA_V = 13;
 const STARTER_CTX = () => [["home", "🏠 Home"], ["town", "🏙 Town"], ["calls", "📞 Calls"], ["computer", "💻 Computer"], ["errands", "🛒 Errands"]].map(([id, name]) => ({ id, name }));
 const STARTER_CAT = () => ({ id: "going", name: "🚀 Get me going", created: new Date().toISOString() });
 const MIGRATE = { 1: s => s /* v2 adds `pri`; normalizePri() fills it in on load */, 2: s => ({ ...s, people: [], agenda: [] }), 3: s => ({ ...s, reminders: [] }),
   4: s => ({ ...s, categories: [STARTER_CAT()], settings: { pin: "going", showPin: true },
     reminders: (s.reminders || []).map(r => { const { sit, ...x } = r; return sit === "going" ? { ...x, cat: "going" } : x; }) }),
+  12: s => ({ ...s, routines: [] }),
   5: s => ({ ...s, events: [] }), 6: s => ({ ...s, quotes: [] }), 7: s => ({ ...s, who: { blocks: [] }, plans: [] }), 8: s => ({ ...s, contexts: STARTER_CTX(), journal: [], log: [] }),
   // v10: a task belongs to any number of places, all equal. A task with no first place but an "is also part of" link gets that place.
   9: s => { const nodes = (s.nodes || []).map(n => ({ ...n })), links = [...(s.links || [])], has = id => nodes.some(x => x.id === id);
@@ -440,9 +444,9 @@ function load() {
     catch (e) { localStorage.setItem(KEY + "-unreadable-" + Date.now(), raw); return null; } // keep a rescue copy
   } catch (e) { memoryOnly = true; return null; }
 }
-const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [], reviews: [] });
+const empty = () => ({ v: DATA_V, nodes: [], links: [], people: [], agenda: [], reminders: [], categories: [STARTER_CAT()], settings: { pin: "going", showPin: true }, events: [], quotes: [], who: { blocks: [] }, plans: [], contexts: STARTER_CTX(), journal: [], log: [], library: [], reviews: [], routines: [] });
 let state = load() || empty();
-function fill() { if (tooNew) return; state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.reviews = state.reviews || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
+function fill() { if (tooNew) return; state.routines = state.routines || []; state.people = state.people || []; state.agenda = state.agenda || []; state.reminders = state.reminders || []; state.categories = state.categories || []; state.events = state.events || []; state.quotes = state.quotes || []; state.who = whoNorm(state.who); state.plans = state.plans || []; state.contexts = state.contexts || STARTER_CTX(); state.journal = state.journal || []; state.library = state.library || []; state.reviews = state.reviews || []; state.log = state.log || []; state.settings = { pin: null, showPin: true, hiddenQuotes: [], myQuotesOnly: false, ...(state.settings || {}) }; }
 fill();
 // Sync (issue #48): take a whole copy from another device. The caller keeps a safety copy first.
 function cosReplace(pl) {
@@ -452,7 +456,7 @@ function cosReplace(pl) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} // straight to storage: not a change of our own to send back
   render();
 }
-const cosEmpty = () => !state.nodes.length && !state.people.length && !state.reminders.length && !state.events.length && !state.journal.length && !state.quotes.length && !state.plans.length && !state.who.blocks.length && !state.library.length && !state.reviews.length;
+const cosEmpty = () => !state.nodes.length && !state.people.length && !state.reminders.length && !state.events.length && !state.journal.length && !state.quotes.length && !state.plans.length && !state.who.blocks.length && !state.library.length && !state.reviews.length && !state.routines.length;
 // Reminders: active ones are ranked 0, 1, 2… (lower = more important). Archived ones have no rank.
 const activeRem = () => state.reminders.filter(r => r.status === "active")
   .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.created.localeCompare(b.created));
@@ -628,6 +632,7 @@ function jumpCard() {
     ${nRead ? b(`data-readcat="${cat || "all"}"`, "💡", "Read reminders", `${nRead} ${pin && cat ? "in " + esc(pin.name) : "waiting"}`) : b('data-tab="rem"', "💡", "Reminders", "Add a few to read")}
     ${b('data-tab="projects"', "🗂", "Top project", top ? esc(top.title) : "No projects yet")}
     ${b('data-tab="people"', "👥", "People", agenda ? `${agenda} agenda item${agenda === 1 ? "" : "s"}` : "No open agenda items")}
+    ${b('data-tab="routines"', "🔁", "Routines", state.routines.length ? `${state.routines.length} ready` : "Morning, evening…")}
     ${b('data-tab="plans"', "🧭", "Plans", state.plans.length ? `${state.plans.length} ready` : "One per hard situation")}
     ${b('data-tab="journal"', "📓", "Journal", state.journal.length ? `${state.journal.length} entr${state.journal.length === 1 ? "y" : "ies"}` : "Write what's on your mind")}
     ${b('data-tab="library"', "📚", "Library", state.library.length ? `${LIBRARY.length} picks + ${state.library.length} of yours` : `${LIBRARY.length} hand-picked resource${LIBRARY.length === 1 ? "" : "s"}`)}
@@ -780,7 +785,10 @@ function renderReview() {
       ${next ? `<div class="rvnext"><span class="label">Next step</span><div class="rvbig">${esc(next.text)}</div><button class="btn primary sm" data-rvnext="${day}">✓ Done, what's next?</button></div>` : ""}
       ${(r.script || []).map((s, i, a) => rvItem("script", s, day, `<span class="rvmove"><button class="btn sm" data-rvup="${day}|${s.id}" ${i ? "" : "disabled"} aria-label="Move up">▲</button><button class="btn sm" data-rvdown="${day}|${s.id}" ${i < a.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button></span>`)).join("")}
       ${!(r.script || []).length && prev && (prev.script || []).length ? `<div class="btns"><button class="btn sm" data-rvcopy="${day}">Reuse ${isTmrw ? "today's" : "yesterday's"} script (${prev.script.length} steps)</button></div>` : ""}
-      ${rvAdd("script", "Next small step", "Script step")}</div>
+      ${rvAdd("script", "Next small step", "Script step")}
+      ${rtDrop && rtDrop.day === day ? `<p class="note">Added ${esc(rtDrop.name)} (${rtDrop.ids.length} step${rtDrop.ids.length === 1 ? "" : "s"}). <button class="btn sm" data-rtundo>Undo</button></p>` : ""}
+      ${state.routines.length ? `<div class="cchips" style="margin-top:8px"><span class="label" style="align-self:center">Add a routine's steps</span>${state.routines.map(x => `<button type="button" data-rtadd="${day}|${x.id}">🔁 ${esc(x.name)} (${x.steps.length})</button>`).join("")}</div>`
+        : `<p class="note" style="margin-top:8px">Tip: save steps you repeat as a <button class="linkbtn" data-tab="routines">routine</button>, then add them here in one tap.</p>`}</div>
     ${isToday ? `<div class="card"><h2>🌅 Get tomorrow started</h2><p class="note">${tmStarted ? `Started: ${(tr.musts || []).length} to get done, ${(tr.script || []).length} script step${(tr.script || []).length === 1 ? "" : "s"}. It'll be waiting for you in the morning.` : "Optional: jot down tomorrow's few things and first steps now, so the morning starts with a plan. Skip it and nothing breaks."}</p>
       <div class="btns"><button class="btn ${tmStarted ? "" : "primary "}sm" data-rvday="${tm}">${tmStarted ? "Open tomorrow" : "Get tomorrow started"}</button></div></div>` : ""}
     ${isTmrw ? `<div class="btns"><button class="btn sm" data-rvday="${t}">‹ Back to today</button></div>` : ""}
@@ -817,6 +825,42 @@ function renderLibrary() {
         ? `<div class="jentry evform"><input id="libETitle" value="${esc(x.title)}" aria-label="Name"><input id="libELink" value="${esc(x.url)}" aria-label="Link"><input id="libENote" value="${esc(x.note || "")}" aria-label="Why it helps">
             <div class="btns"><button class="btn sm primary" data-libsave="${x.id}">Save</button><button class="btn sm" data-libcancel>Cancel</button>${confirmDel === "lib" + x.id ? `<button class="btn sm danger" data-libdelyes="${x.id}">Delete</button>` : `<button class="btn sm danger" data-libdel="${x.id}">Delete…</button>`}</div></div>`
         : `<div class="librow">${link(x)}<button class="btn sm" data-libedit="${x.id}">Edit</button></div>`).join("") : `<div class="empty">Add podcasts, channels, websites or accounts that help you.</div>`}</div>`;
+}
+// ---------- routines ----------
+// A routine is a short ordered list of steps you DO (ideal morning, evening…). One tap adds its steps to the end of a
+// day's script (never replaces what's there; Undo right after). Not a commitment and never scored.
+// Starting points (app content, generic): one tap makes your own copy to change.
+const ROUTINE_IDEAS = [
+  { name: "Morning", steps: ["Out of bed", "Drink some water", "Shower and get dressed", "Eat something", "Read Who I am"] },
+  { name: "Evening", steps: ["Plug in the phone", "Tidy up for tomorrow", "Brush teeth", "Lights out"] },
+  { name: "Daily rounds", steps: ["Check email (every account, last 2 days)", "Check texts", "Check voicemail", "Check the calendar", "Turn anything that needs doing into a task"] },
+];
+let rtOpen = null, rtDrop = null; // rtOpen: routine being edited ("new" or id); rtDrop: {day, name, ids} for Undo
+function rtAdd(day, id) {
+  const x = state.routines.find(y => y.id === id); if (!x || !x.steps.length) return;
+  const r = rvGet(day), ids = x.steps.map(st => { const n = { id: uid(), text: st.text }; r.script.push(n); return n.id; });
+  rtDrop = { day, name: x.name, ids }; logIt("routine-added", x.id); rvTouch(r);
+}
+function renderRoutines() {
+  const x = rtOpen && rtOpen !== "new" && state.routines.find(y => y.id === rtOpen);
+  if (rtOpen === "new") {
+    $("#v-routines").innerHTML = `<div class="card evform"><h2>New routine</h2><input id="rtName" maxlength="60" placeholder="Name, e.g. Morning" aria-label="Name" autocomplete="off">
+      <div class="btns"><button class="btn primary" id="rtCreate">Create</button><button class="btn" id="rtCancel">Cancel</button></div></div>`; return;
+  }
+  if (x) {
+    $("#v-routines").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button class="btn sm" id="rtBack">‹ All routines</button></div>
+      <input id="rtRename" class="rtname" value="${esc(x.name)}" maxlength="60" aria-label="Routine name">
+      <p class="note">The steps, in order. Small and physical works best.</p>
+      ${x.steps.map((st, i, a) => `<div class="rvitem"><span class="rvtext">${i + 1}. ${esc(st.text)}</span><span class="rvmove"><button class="btn sm" data-rtup="${st.id}" ${i ? "" : "disabled"} aria-label="Move up">▲</button><button class="btn sm" data-rtdown="${st.id}" ${i < a.length - 1 ? "" : "disabled"} aria-label="Move down">▼</button></span><button class="btn sm" data-rtdel="${st.id}" aria-label="Remove">✕</button></div>`).join("") || `<div class="empty">No steps yet.</div>`}
+      <form class="rvadd" id="rtStepForm"><input name="t" maxlength="120" placeholder="Next step, e.g. Tea on the porch" aria-label="Step" autocomplete="off"><button class="btn sm" type="submit">Add</button></form>
+      <div class="btns"><button class="btn primary sm" data-rtadd="${todayKey()}|${x.id}" ${x.steps.length ? "" : "disabled"}>Add to today's script</button>
+        ${confirmDel === "rt" ? `<button class="btn sm danger" id="rtDelYes">Delete this routine</button><button class="btn sm" id="rtDelNo">Keep it</button>` : `<button class="btn sm danger" id="rtDel">Delete…</button>`}</div></div>`; return;
+  }
+  $("#v-routines").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>🔁 Routines</h2><button class="btn sm primary" id="rtNew">+ New routine</button></div>
+    <p class="note">A routine is a sequence you <b>do</b> again and again: your ideal morning, evening, or getting ready to leave. Write it once; on the daily review, one tap adds its steps to your script (you can still change them there). It's not a promise and isn't scored.</p>
+    ${state.routines.length ? state.routines.map(y => `<div class="prow2"><button class="t" data-rtopen="${y.id}">${esc(y.name)} <span class="muted">· ${y.steps.length} step${y.steps.length === 1 ? "" : "s"}</span></button><button class="btn sm" data-rtadd="${todayKey()}|${y.id}" ${y.steps.length ? "" : "disabled"} aria-label="Add ${esc(y.name)} to today's script">＋ Today</button></div>`).join("")
+      : `<div class="empty">No routines yet. Start with your ideal morning.</div>`}
+    ${(() => { const ideas = ROUTINE_IDEAS.filter(i => !state.routines.some(y => y.name.toLowerCase() === i.name.toLowerCase())); return ideas.length ? `<div class="cchips" style="margin-top:12px"><span class="label" style="align-self:center">Start from an idea</span>${ideas.map(i => `<button type="button" data-rtidea="${esc(i.name)}">＋ ${esc(i.name)}</button>`).join("")}</div><p class="note">You get your own copy to change: rename it, add, remove or reorder steps.</p>` : ""; })()}</div>`;
 }
 function renderPlans() {
   const p = planOpen && state.plans.find(x => x.id === planOpen);
@@ -1343,6 +1387,7 @@ function cosImport(j) {
   for (const x of j.plans || []) if (x && x.id && x.title && !state.plans.some(y => y.id === x.id)) { state.plans.push(x); added++; }
   for (const c of j.contexts || []) if (c && c.id && c.name && !state.contexts.some(x => x.id === c.id)) state.contexts.push(c);
   for (const x of j.library || []) if (x && x.id && x.url && !state.library.some(y => y.id === x.id)) { state.library.push(x); added++; }
+  for (const x of j.routines || []) if (x && x.id && x.name && Array.isArray(x.steps) && !state.routines.some(y => y.id === x.id)) { state.routines.push(x); added++; }
   for (const x of j.reviews || []) if (x && x.id && /^\d{4}-\d{2}-\d{2}$/.test(x.day || "") && !state.reviews.some(y => y.id === x.id || y.day === x.day)) { state.reviews.push(x); added++; }
   for (const x of j.journal || []) if (x && x.id && x.text && !state.journal.some(y => y.id === x.id)) { state.journal.push(x); added++; }
   if (Array.isArray(j.log)) { const seen = new Set(state.log.map(l => l.at + l.what + (l.ref || ""))); for (const l of j.log) if (l && l.at && l.what && !seen.has(l.at + l.what + (l.ref || ""))) state.log.push(l); state.log.sort((a, b) => a.at.localeCompare(b.at)); }
@@ -1494,10 +1539,10 @@ function renderSheet() {
 function syncBox() { const b = $("#syncAsk"); if (b) b.innerHTML = window.Behaviors && Behaviors.syncCard ? Behaviors.syncCard() : ""; }
 function render() {
   inboxDot(); renderWs(); syncBox();
-  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" || tab === "review" ? "today" : tab; // Reminders and Plans live inside Readings
+  const navTab = tab === "rem" || tab === "plans" ? "read" : tab === "journal" || tab === "library" || tab === "review" || tab === "routines" ? "today" : tab; // Reminders and Plans live inside Readings
   document.querySelectorAll("nav.tabs button, header .gear").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === navTab));
-  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library", "review"].forEach(v => $("#v-" + v).hidden = v !== tab);
-  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else if (tab === "library") renderLibrary(); else if (tab === "review") renderReview(); else renderData();
+  ["today", "beh", "ev", "projects", "people", "rem", "tree", "data", "about", "read", "plans", "inbox", "journal", "library", "review", "routines"].forEach(v => $("#v-" + v).hidden = v !== tab);
+  if (tab === "today") renderToday(); else if (tab === "beh") renderBeh(); else if (tab === "ev") renderEvents(); else if (tab === "projects") renderProjects(); else if (tab === "people") renderPeople(); else if (tab === "rem") renderRem(); else if (tab === "tree") renderTree(); else if (tab === "about") renderAbout(); else if (tab === "read") renderRead(); else if (tab === "plans") renderPlans(); else if (tab === "inbox") renderInbox(); else if (tab === "journal") renderJournal(); else if (tab === "library") renderLibrary(); else if (tab === "review") renderReview(); else if (tab === "routines") renderRoutines(); else renderData();
   renderSheet(); renderFab();
 }
 // The pinned category floats on every screen (unless turned off in Reminders › Categories).
@@ -1552,7 +1597,7 @@ document.addEventListener("click", ev => {
   if (ds.unbelong) { const n = byId(editing); if (n) { removeBelong(n, ds.unbelong); save(); render(); } return; }
   if (el.id === "nbCancel") { closeNewBox(); return; }
   if (ds.ctxnew) { openNewBox(el, "context"); return; }
-  if (ds.tab) { qa = null; if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
+  if (ds.tab) { qa = null; if (ds.tab === "read") { readStep = ds.readwho ? 1 : 0; whoEditing = !!ds.whonew; } if (ds.tab === "plans") { planOpen = null; planEditing = null; } if (ds.tab === "routines") rtOpen = null; tab = ds.tab; confirmDel = false; reading = null; remPanel = null; remEdit = null; saveUi(); render(); scrollTo(0, 0); return; }
   if (el.id === "whoDoneEdit") { whoEditing = false; whoBlockEditing = null; confirmDel = false; readStep = whoHas() ? 1 : 0; render(); scrollTo(0, 0); return; }
   if (ds.whoedit) { whoBlockEditing = ds.whoedit; confirmDel = false; render(); const t = $("#whoEditText"); if (t) t.focus(); return; }
   if (ds.whocancel !== undefined) { whoBlockEditing = null; confirmDel = false; render(); return; }
@@ -1565,11 +1610,24 @@ document.addEventListener("click", ev => {
   if (el.id === "whoEdit") { whoEditing = true; render(); return; }
   if (el.id === "whoDone") { state.who.readOn = todayKey(); logIt("who-read"); readStep = 0; save(); toast("✓ " + WHO_NAME + " read today"); render(); scrollTo(0, 0); return; }
   if (el.id === "planNew") { planEditing = "new"; confirmDel = false; render(); return; }
+  if (ds.rtadd) { const [d, id] = ds.rtadd.split("|"); rtAdd(d, id); save(); const x = state.routines.find(y => y.id === id); toast(`Added ${x ? x.name : "routine"} to ${d === todayKey() ? "today's" : fmtDayLong(d) + "'s"} script`); if (tab === "routines") { tab = "review"; rvDay = d === todayKey() ? null : d; } render(); return; }
+  if ("rtundo" in ds) { if (rtDrop) { const r = rvGet(rtDrop.day); r.script = r.script.filter(x => !rtDrop.ids.includes(x.id)); rvTouch(r); rtDrop = null; save(); toast("Removed those steps"); } render(); return; }
+  if (ds.rtidea) { const i = ROUTINE_IDEAS.find(y => y.name === ds.rtidea); if (i) { const x = { id: uid(), name: i.name, steps: i.steps.map(t => ({ id: uid(), text: t })), created: new Date().toISOString() }; state.routines.push(x); rtOpen = x.id; save(); toast(`${i.name} added. Make it yours.`); render(); scrollTo(0, 0); } return; }
+  if (ds.rtopen) { rtOpen = ds.rtopen; confirmDel = false; render(); scrollTo(0, 0); return; }
+  if (ds.rtup || ds.rtdown || ds.rtdel) { const x = state.routines.find(y => y.id === rtOpen); if (x) { const sid = ds.rtup || ds.rtdown || ds.rtdel, i = x.steps.findIndex(z => z.id === sid);
+      if (ds.rtdel) x.steps.splice(i, 1); else { const j = ds.rtup ? i - 1 : i + 1; if (i >= 0 && j >= 0 && j < x.steps.length) [x.steps[i], x.steps[j]] = [x.steps[j], x.steps[i]]; }
+      x.updated = new Date().toISOString(); save(); } render(); return; }
   if (ds.planopen) { tab = "plans"; planEditing = null; planOpen = ds.planopen; logIt("plan-open", ds.planopen); save(); render(); scrollTo(0, 0); return; }
   if (ds.planedit) { planEditing = ds.planedit; confirmDel = false; render(); return; }
   if (el.id === "planBack") { planOpen = null; render(); return; }
   if (el.id === "planCancel") { planEditing = null; confirmDel = false; render(); return; }
   if (el.id === "planDel") { confirmDel = "plan"; render(); return; }
+  if (el.id === "rtNew") { rtOpen = "new"; render(); setTimeout(() => { const i = $("#rtName"); if (i) i.focus(); }); return; }
+  if (el.id === "rtCancel" || el.id === "rtBack") { rtOpen = null; confirmDel = false; render(); return; }
+  if (el.id === "rtCreate") { const n = $("#rtName").value.trim(); if (!n) return; const x = { id: uid(), name: n, steps: [], created: new Date().toISOString() }; state.routines.push(x); rtOpen = x.id; save(); render(); setTimeout(() => { const i = $('#rtStepForm input'); if (i) i.focus(); }); return; }
+  if (el.id === "rtDel") { confirmDel = "rt"; render(); return; }
+  if (el.id === "rtDelNo") { confirmDel = false; render(); return; }
+  if (el.id === "rtDelYes") { state.routines = state.routines.filter(y => y.id !== rtOpen); rtOpen = null; confirmDel = false; save(); toast("Routine deleted"); render(); return; }
   if (el.id === "planDelYes") { state.plans = state.plans.filter(x => x.id !== planEditing); planEditing = null; planOpen = null; confirmDel = false; save(); toast("Plan deleted"); render(); return; }
   if (el.id === "planSave") { const title = $("#planTitle").value.trim(), text = $("#planText").value.trim(); if (!title) { toast("Name the situation first"); return; }
     if (planEditing === "new") { const n = { id: uid(), title, text, created: new Date().toISOString() }; state.plans.push(n); planOpen = n.id; }
@@ -1698,6 +1756,7 @@ document.addEventListener("click", ev => {
   }
 });
 document.addEventListener("change", ev => {
+  if (ev.target.id === "rtRename") { const x = state.routines.find(y => y.id === rtOpen), v = ev.target.value.trim(); if (x && v && v !== x.name) { x.name = v; x.updated = new Date().toISOString(); save(); toast("Renamed"); } return; }
   const el = ev.target; if (el.closest && el.closest("#v-beh")) return;
   if (el.dataset && el.dataset.rvpick && el.value) { const r = rvGet(el.dataset.rvpick), n = byId(el.value); if (n && r.musts.length < MUST_MAX) { r.musts.push({ id: uid(), text: n.title, ref: n.id }); rvTouch(r); save(); } render(); return; }
   if (el.tagName === "SELECT" && el.value.startsWith("__new:")) { // "＋ New …": go back to what was picked, open the box
@@ -1730,6 +1789,8 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("submit", ev => {
   if (ev.target.closest("#v-beh")) return;
+  if (ev.target.id === "rtStepForm") { ev.preventDefault(); const v = ev.target.elements.t.value.trim(), x = state.routines.find(y => y.id === rtOpen); if (!v || !x) return;
+    x.steps.push({ id: uid(), text: v }); x.updated = new Date().toISOString(); save(); render(); const f = $("#rtStepForm input"); if (f) f.focus(); return; }
   if (ev.target.dataset && ev.target.dataset.rvlist) { ev.preventDefault(); const l = ev.target.dataset.rvlist, v = ev.target.elements.t.value.trim(); if (!v) return;
     const r = rvGet(rvCur()); if (l === "musts" && r.musts.length >= MUST_MAX) return;
     r[l].push({ id: uid(), text: v }); rvTouch(r); save(); render(); const f = $(`form[data-rvlist="${l}"] input`); if (f) f.focus(); return; }

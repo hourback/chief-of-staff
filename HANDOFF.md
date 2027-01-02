@@ -107,6 +107,9 @@ affirmations, Beck Diet Solution tools.
   fingerprint in `tally-ledger-v1-cloud`; pushes are PATCH `updated_at=eq.<seen>` (optimistic lock). Taking a copy saves
   `chief-of-staff-v1-before-sync` first. index.html hooks: `appReplace` (cosReplace), `appEmpty`, `onSync`; `save()` calls
   `Behaviors.changed()`. Conflict card `#syncAsk`. Hourly backups to `public.backups` unchanged.
+- Routines (#39): data v13 `state.routines` [{id, name, steps[{id,text}], created, updated}]; `renderRoutines()` (#v-routines,
+  tab "routines" via Jump in), `rtAdd(day, id)` appends copies of the steps to `reviews[day].script` (`rtDrop` = Undo),
+  `ROUTINE_IDEAS` = generic starting points (app content). Never scored.
 - Daily review (#42): data v12 `state.reviews` [{id, day, worries[{id,text,eased}], musts[{id,text,ref,done}] max 3,
   script[{id,text,done}], challenges[{id,text,way}], well/better/differently/grateful/win, created, updated}]. View `#v-review`
   (`renderReview`, `rvDay` null = today), start-page `reviewCard()`. A day's record is created only on first write (`rvGet`).

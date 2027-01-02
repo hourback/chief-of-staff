@@ -134,6 +134,7 @@ Ongoing responsibilities that are never done (e.g. Health) are **Areas**, not pr
 | **Sync** *(Proposed)* | Keeping your devices on the same copy of your data, by themselves. |
 | **Daily review** | One page per day, done in one sitting: a short look back at yesterday (went well, could have gone better, do differently, yesterday's win), what I'm grateful for, then today: what's on my mind, high impact today, challenges, script. Used all day. | Daily plan (that was the working name) |
 | **Script** *(Proposed)* | The very next small physical steps, in order, on the daily review. | |
+| **Routine** *(Proposed)* | A short, ordered list of steps you do again and again (e.g. your ideal morning). One tap adds its steps to a day's script. Not a promise, never scored. | Reading (a reading is read; a routine is done), Plan |
 | **High impact** *(Proposed)* | The few things today that lift other things (easing a worry counts). At most 3. | Must-dos |
 | **Backup** | A copy of your data you can restore from: a file (export) or the cloud. |
 | **Inbox** *(Proposed)* | Suggested changes from a helper you trust, waiting for you to Apply or Skip. | Reminders |
